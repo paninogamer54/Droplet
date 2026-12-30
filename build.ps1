@@ -1,0 +1,11 @@
+﻿# Compila Droplet.exe con il compilatore C# incluso in Windows.
+$fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+$md = "$env:WINDIR\System32\WinMetadata"
+$refs = @(
+  "$fw\WPF\PresentationFramework.dll", "$fw\WPF\PresentationCore.dll", "$fw\WPF\WindowsBase.dll",
+  "$fw\System.Xaml.dll", "$fw\System.Windows.Forms.dll", "$fw\System.Drawing.dll", "$fw\System.Runtime.dll", "$fw\System.Runtime.InteropServices.WindowsRuntime.dll",
+  "$md\Windows.Foundation.winmd", "$md\Windows.Media.winmd", "$md\Windows.Storage.winmd"
+) | ForEach-Object { "/r:$_" }
+& "$fw\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ "/out:$PSScriptRoot\Droplet.exe" "/resource:$PSScriptRoot\Droplet.xaml,Droplet.xaml" $refs "$PSScriptRoot\Droplet.cs"
+exit $LASTEXITCODE
+
