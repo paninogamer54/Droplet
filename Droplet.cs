@@ -28,13 +28,14 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        bool test = args.Length == 2 && args[0] == "--test";
+        bool test = args.Length >= 2 && args[0] == "--test"; // --test <cartella> [1|2]
+        string part = args.Length > 2 ? args[2] : "";
         bool first;
-        using (var mutex = new System.Threading.Mutex(true, "DropletApp" + (test ? "Test" : ""), out first))
+        using (var mutex = new System.Threading.Mutex(true, "DropletApp" + (test ? "Test" + part : ""), out first))
         {
             if (!first) return;
             var app = new Application();
-            app.Run(new NotchWindow(test ? args[1] : null));
+            app.Run(new NotchWindow(test ? args[1] : null, part));
         }
     }
 }
@@ -58,11 +59,16 @@ class Spring
 class NotchWindow : Window
 {
     const double OpenW = 500, OpenH = 144, HostW = 720;
-    static readonly Color Orange = Color.FromRgb(0xFF, 0x9F, 0x0A);
-    static readonly Color Blue = Color.FromRgb(0x0A, 0x84, 0xFF);
+    static readonly Color Amber = Color.FromRgb(0xFF, 0xB3, 0x40);
+    static readonly Color Lagoon = Color.FromRgb(0x4D, 0xE8, 0xC2);
+    static readonly Color LagoonDeep = Color.FromRgb(0x0D, 0x2F, 0x28);
+    static readonly Color Coral = Color.FromRgb(0xFF, 0x6B, 0x5E);
+    static readonly Color CoralDeep = Color.FromRgb(0x42, 0x17, 0x13);
+    static readonly Color Gray = Color.FromRgb(0x2C, 0x2C, 0x2E);
+    static readonly string[] Pages = { "Music", "Shelf", "Timer", "Controls" };
 
     readonly Grid host;
-    readonly string testDir;
+    readonly string testDir, part;
     readonly Spring w = new Spring(180), h = new Spring(0), top = new Spring(6), bottom = new Spring(12);
     bool animating, open, hover, fullscreen, maximized;
     bool shrinkOnMaximized = true;
@@ -79,8 +85,9 @@ class NotchWindow : Window
 
     T F<T>(string name) where T : class { return (T)host.FindName(name); }
 
-    public NotchWindow(string testDir)
+    public NotchWindow(string testDir, string part)
     {
+        this.part = part;
         this.testDir = testDir;
         Title = "Droplet";
         WindowStyle = WindowStyle.None;
@@ -99,6 +106,10 @@ class NotchWindow : Window
         Application.Current.Resources[typeof(ToolTip)] = host.FindResource("Tip");
         cursor = RealCursor;
         BuildBars();
+        F<Grid>("RulerHost").Children.Add(ruler);
+        F<Grid>("RunLiquid").Children.Add(runLiquid);
+        F<Grid>("MicLiquid").Children.Add(micLiquid);
+        F<Grid>("AwakeLiquid").Children.Add(awakeLiquid);
         Wire();
         Place();
         SourceInitialized += delegate
@@ -106,9 +117,21 @@ class NotchWindow : Window
             var hwnd = new WindowInteropHelper(this).Handle;
             // Non ruba il focus e non compare in Alt+Tab
             Native.SetWindowLong(hwnd, -20, Native.GetWindowLong(hwnd, -20) | 0x08000000 | 0x00000080);
+            if (this.testDir != null) return;
+            // Ctrl+Alt+M: microfono muto o attivo da qualsiasi programma
+            hotkey = Native.RegisterHotKey(hwnd, 1, 0x4003, 0x4D);
+            HwndSource.FromHwnd(hwnd).AddHook(delegate(IntPtr hw, int msg, IntPtr wp, IntPtr lp, ref bool handled)
+            {
+                if (msg == 0x0312) { ToggleMic(); handled = true; }
+                return IntPtr.Zero;
+            });
         };
         Loaded += async delegate { await Start(); };
-        Closed += delegate { if (tray != null) tray.Dispose(); };
+        Closed += delegate
+        {
+            if (mutedByUs) Audio.SetMute(Audio.Input, false); // non lascia il microfono muto senza piu' un pulsante per riattivarlo
+            if (tray != null) tray.Dispose();
+        };
     }
 
     void Place()
@@ -119,22 +142,37 @@ class NotchWindow : Window
 
     async Task Start()
     {
+        LoadShelf();
+        LayoutTabs(0);
         SetDropHighlight(false); RefreshMusic(); RefreshShelf(); RefreshTimer(); SelectPage("Music");
         if (testDir != null) { await RunTest(); return; }
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += delegate { Dispatcher.BeginInvoke(new Action(Place)); };
         BuildTray();
-        watch.Tick += delegate { WatchForeground(); };
+        watch.Tick += delegate { WatchForeground(); if (++ticks % 4 == 0) WatchMic(); };
         watch.Start();
         WatchForeground();
         await StartMedia();
-        // Breve apertura iniziale, per far vedere dove si trova
-        holdUntil = DateTime.Now.AddSeconds(2.5);
+        // Firma iniziale: fa anche vedere dove si trova la notch
+        holdUntil = DateTime.Now.AddSeconds(2.4);
+        await ShowBrand(1700);
+    }
+
+    async Task ShowBrand(int ms)
+    {
+        var b = F<Grid>("Brand"); var tabs = F<Canvas>("Tabs");
+        b.BeginAnimation(OpacityProperty, null);
+        b.Opacity = 1; b.Visibility = Visibility.Visible; tabs.Visibility = Visibility.Hidden;
         SetOpen(true);
+        await Task.Delay(ms);
+        tabs.Visibility = Visibility.Visible;
+        Fade(b, 0, 260, 0);
+        await Task.Delay(280);
+        b.Visibility = Visibility.Collapsed;
     }
 
     // ---------- Forma e animazione ----------
 
-    bool HasActivity { get { return playing || timerActive || files.Count > 0; } }
+    bool HasActivity { get { return playing || timerActive || files.Count > 0 || HudOn || MuteAlert; } }
 
     void Retarget()
     {
@@ -256,7 +294,7 @@ class NotchWindow : Window
 
     void Enter()
     {
-        if (!hover) { hover = true; enteredAt = DateTime.Now; }
+        if (!hover) { hover = true; enteredAt = DateTime.Now; Fade(F<Path>("CDrop"), 1, 120, 0); } // a riposo la notch e' solo nera
         lastInside = DateTime.Now;
         poll.Start();
         Retarget();
@@ -265,7 +303,7 @@ class NotchWindow : Window
     void Poll()
     {
         var now = DateTime.Now;
-        if (CursorInside())
+        if (CursorInside() || Mouse.Captured != null)
         {
             lastInside = now;
             // Un attimo di attesa evita aperture accidentali mentre si va verso le schede del browser
@@ -274,6 +312,7 @@ class NotchWindow : Window
         else if (!open || ((now - lastInside).TotalMilliseconds > 350 && now > holdUntil))
         {
             hover = false;
+            Fade(F<Path>("CDrop"), 0, 120, 0);
             poll.Stop();
             SetOpen(false);
             Retarget();
@@ -288,9 +327,9 @@ class NotchWindow : Window
         notch.MouseLeftButtonDown += delegate { if (!open) { Enter(); SetOpen(true); } };
         notch.MouseRightButtonUp += delegate { if (menu != null) menu.Show(WF.Cursor.Position); };
         poll.Tick += delegate { Poll(); };
-        second.Tick += delegate { TickTimer(); if (open) UpdateProgress(); };
+        second.Tick += delegate { TickTimer(); if (open) { UpdateProgress(); if (page == "Controls") RefreshControls(); } };
 
-        foreach (var n in new[] { "Music", "Shelf", "Timer" })
+        foreach (var n in Pages)
         {
             var name = n;
             F<Button>("Tab" + n).Click += delegate { SelectPage(name); };
@@ -312,9 +351,12 @@ class NotchWindow : Window
         F<ScrollViewer>("ShelfScroll").PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e)
         {
             var v = (ScrollViewer)s;
+            if (v.ScrollableWidth <= 0) return; // niente da scorrere qui: la rotellina cambia sezione
+            e.Handled = true;
             v.ScrollToHorizontalOffset(v.HorizontalOffset - e.Delta * .6);
         };
 
+        WireControls();
         F<Button>("Prev").Click += delegate { if (session != null) Ignore(session.TrySkipPreviousAsync()); };
         F<Button>("Next").Click += delegate { if (session != null) Ignore(session.TrySkipNextAsync()); };
         F<Button>("Play").Click += delegate { if (session != null) Ignore(session.TryTogglePlayPauseAsync()); };
@@ -325,28 +367,65 @@ class NotchWindow : Window
             Ignore(session.TryChangePlaybackPositionAsync((long)(duration.Ticks * Math.Max(0, Math.Min(1, f)))));
         };
 
-        foreach (Button b in F<StackPanel>("Presets").Children)
-        {
-            int min = int.Parse((string)b.Tag);
-            b.Click += delegate { StartTimer(TimeSpan.FromMinutes(min)); };
-        }
+        F<Button>("TStart").Click += delegate { StartTimer(TimeSpan.FromMinutes(Math.Round(ruler.Value))); };
+        ruler.Changed = delegate { timerDone = false; RefreshTimer(); };
         F<Button>("TStop").Click += delegate { StopTimer(); };
         F<Button>("TPlus").Click += delegate { AddMinute(); };
         F<Button>("TPause").Click += delegate { TogglePause(); };
     }
 
+    // Giostra delle sezioni: per aggiungerne una basta il pulsante "TabX", la griglia "PageX" e il nome in Pages
+    static readonly DependencyProperty CarouselProperty = DependencyProperty.Register("Carousel", typeof(double), typeof(NotchWindow),
+        new PropertyMetadata(0.0, delegate(DependencyObject d, DependencyPropertyChangedEventArgs e) { ((NotchWindow)d).LayoutTabs((double)e.NewValue); }));
+    int carousel;
+    DateTime lastStep;
+
+    void LayoutTabs(double at)
+    {
+        int n = Pages.Length;
+        for (int i = 0; i < n; i++)
+        {
+            double r = (i - at) % n;
+            if (r > n / 2.0) r -= n; else if (r < -n / 2.0) r += n;
+            double far = Math.Abs(r), scale = Math.Max(.6, 1 - .1 * far);
+            var b = F<Button>("Tab" + Pages[i]);
+            Canvas.SetTop(b, 38 + r * 38);
+            b.Opacity = far <= 1 ? 1 - .35 * far : Math.Max(0, .65 - 1.6 * (far - 1));
+            b.IsHitTestVisible = far < 1.3;
+            b.RenderTransformOrigin = new Point(.5, .5);
+            b.RenderTransform = new ScaleTransform(scale, scale);
+        }
+    }
+
+    void StepPage(int by)
+    {
+        int n = Pages.Length;
+        SelectPage(Pages[((Array.IndexOf(Pages, page) + by) % n + n) % n]);
+    }
+
     void SelectPage(string p)
     {
+        int n = Pages.Length, move = ((Array.IndexOf(Pages, p) - carousel) % n + n) % n;
+        if (move > n / 2) move -= n;
+        carousel += move;
         page = p;
-        foreach (var n in new[] { "Music", "Shelf", "Timer" })
+        if (p == "Controls") RefreshControls();
+        BeginAnimation(CarouselProperty, new DoubleAnimation(carousel, TimeSpan.FromMilliseconds(320)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        foreach (var name in Pages)
         {
-            var g = F<Grid>("Page" + n);
-            var b = F<Button>("Tab" + n);
-            bool on = n == p;
-            if (on && g.Visibility != Visibility.Visible) { g.Opacity = 0; Fade(g, 1, 180, 0); }
+            var g = F<Grid>("Page" + name);
+            var b = F<Button>("Tab" + name);
+            bool on = name == p;
+            if (on && g.Visibility != Visibility.Visible)
+            {
+                g.Opacity = 0; Fade(g, 1, 200, 0);
+                var t = new TranslateTransform();
+                g.RenderTransform = t;
+                t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(move < 0 ? -18 : 18, 0, TimeSpan.FromMilliseconds(320)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            }
             g.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-            b.Background = on ? new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2E)) : Brushes.Transparent;
-            b.Foreground = on ? Brushes.White : new SolidColorBrush(Color.FromRgb(0x98, 0x98, 0x9F));
+            b.Background = on ? new SolidColorBrush(LagoonDeep) : Brushes.Transparent;
+            b.Foreground = new SolidColorBrush(on ? Lagoon : Color.FromRgb(0xC7, 0xC7, 0xCC));
         }
     }
 
@@ -406,27 +485,30 @@ class NotchWindow : Window
         }
     }
 
-    // Priorita' a destra: timer > musica > ripiano
+    // Una cosa per volta. Priorita': volume che stai cambiando > microfono muto in chiamata > timer > musica > ripiano
     void RefreshCompact()
     {
         var art = F<Border>("CArt"); var icon = F<Path>("CIcon");
         var bars = F<StackPanel>("CBars"); var text = F<TextBlock>("CText");
-        bool showBars = playing && !timerActive;
-        art.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
-        icon.Visibility = !playing && HasActivity ? Visibility.Visible : Visibility.Collapsed;
+        string shape = null, label = null;
+        Color tint = Lagoon, textTint = Colors.White;
+        bool showBars = false;
+        if (HudOn) shape = hudVolume > 0 ? "SpeakerIcon" : "SpeakerOffIcon";
+        else if (MuteAlert) { shape = "MicOffIcon"; label = "Sei muto"; tint = textTint = Coral; }
+        else if (timerActive) { shape = playing ? null : "TimerIcon"; label = Fmt(Remaining); tint = textTint = Amber; }
+        else if (playing) showBars = true;
+        else if (files.Count > 0) { shape = "FolderIcon"; label = files.Count + " file"; }
+
+        art.Visibility = playing && shape == null ? Visibility.Visible : Visibility.Collapsed;
+        icon.Visibility = shape != null ? Visibility.Visible : Visibility.Collapsed;
+        if (shape != null) { icon.Data = (Geometry)host.FindResource(shape); icon.Fill = new SolidColorBrush(tint); }
         bars.Visibility = showBars ? Visibility.Visible : Visibility.Collapsed;
-        text.Visibility = HasActivity && !showBars ? Visibility.Visible : Visibility.Collapsed;
+        text.Visibility = label != null ? Visibility.Visible : Visibility.Collapsed;
+        if (label != null) { text.Text = label; text.Foreground = new SolidColorBrush(textTint); }
+        F<Grid>("CHud").Visibility = HudOn ? Visibility.Visible : Visibility.Collapsed;
+        F<Border>("CHudFill").Width = 150 * Math.Max(0, Math.Min(1, hudVolume));
+        F<Path>("CDrop").Visibility = HasActivity ? Visibility.Collapsed : Visibility.Visible;
         AnimateBars(showBars);
-        if (timerActive)
-        {
-            icon.Data = (Geometry)host.FindResource("TimerIcon"); icon.Fill = text.Foreground = new SolidColorBrush(Orange);
-            text.Text = Fmt(Remaining);
-        }
-        else if (files.Count > 0)
-        {
-            icon.Data = (Geometry)host.FindResource("FolderIcon"); icon.Fill = new SolidColorBrush(Blue); text.Foreground = Brushes.White;
-            text.Text = files.Count + " file";
-        }
         Retarget();
     }
 
@@ -617,8 +699,8 @@ class NotchWindow : Window
     void SetDropHighlight(bool on)
     {
         var z = F<Rectangle>("Zone");
-        z.Stroke = on ? new SolidColorBrush(Blue) : Brushes.Transparent;
-        z.Fill = new SolidColorBrush(on ? Color.FromRgb(0x06, 0x1B, 0x33) : Color.FromRgb(0x16, 0x16, 0x18));
+        z.Stroke = on ? new SolidColorBrush(Lagoon) : Brushes.Transparent;
+        z.Fill = new SolidColorBrush(on ? Color.FromRgb(0x0A, 0x21, 0x1C) : Color.FromRgb(0x16, 0x16, 0x18));
     }
 
     void AddFiles(string[] paths)
@@ -633,6 +715,7 @@ class NotchWindow : Window
         items.Children.Clear();
         foreach (var p in files) items.Children.Add(Tile(p));
         F<StackPanel>("ShelfEmpty").Visibility = files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        SaveShelf();
         F<Button>("ClearShelf").Visibility = files.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         RefreshCompact();
     }
@@ -680,6 +763,139 @@ class NotchWindow : Window
         };
         return tile;
     }
+
+    // I percorsi restano in un file accanto al programma, cosi' il ripiano sopravvive a un riavvio
+    static string ShelfFile { get { return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ripiano.txt"); } }
+    void LoadShelf()
+    {
+        if (testDir != null) return;
+        try { foreach (var p in File.ReadAllLines(ShelfFile)) if (File.Exists(p) || Directory.Exists(p)) files.Add(p); } catch { }
+        shelfLoaded = true;
+    }
+    void SaveShelf() { if (shelfLoaded) try { File.WriteAllLines(ShelfFile, files); } catch { } }
+    bool shelfLoaded;
+
+    // ---------- Volume, microfono, schermo ----------
+
+    bool hotkey, micMuted, micInUse, mutedByUs, awake;
+    int ticks;
+    float hudVolume;
+    DateTime hudUntil;
+    readonly DispatcherTimer hudTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+    bool HudOn { get { return DateTime.Now < hudUntil; } }
+    bool MuteAlert { get { return micInUse && micMuted; } }
+
+    void WireControls()
+    {
+        F<Grid>("Notch").MouseWheel += delegate(object s, MouseWheelEventArgs e)
+        {
+            if (open)
+            {
+                // Aperta: la rotellina fa scorrere le sezioni, una per volta
+                if ((DateTime.Now - lastStep).TotalMilliseconds < 170) return;
+                lastStep = DateTime.Now;
+                StepPage(e.Delta < 0 ? 1 : -1);
+                return;
+            }
+            enteredAt = DateTime.Now.AddMilliseconds(1200); // non si apre mentre regoli il volume
+            float v = NudgeVolume(e.Delta);
+            if (v >= 0) ShowHud(v);
+        };
+        F<Grid>("VolTrack").MouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; NudgeVolume(e.Delta); RefreshControls(); };
+        hudTimer.Tick += delegate { if (!HudOn) { hudTimer.Stop(); RefreshCompact(); } };
+
+        var track = F<Grid>("VolTrack");
+        Action<MouseEventArgs> set = delegate(MouseEventArgs e)
+        {
+            Audio.SetVolume((float)Math.Max(0, Math.Min(1, e.GetPosition(track).X / track.ActualWidth)));
+            RefreshControls();
+        };
+        track.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { track.CaptureMouse(); set(e); };
+        track.MouseMove += delegate(object s, MouseEventArgs e) { if (track.IsMouseCaptured) set(e); };
+        track.MouseLeftButtonUp += delegate { track.ReleaseMouseCapture(); };
+        F<Button>("MicButton").Click += delegate { ToggleMic(); };
+        F<Button>("AwakeButton").Click += delegate { SetAwake(!awake); };
+    }
+
+    static float NudgeVolume(int delta)
+    {
+        float v = Audio.GetVolume();
+        if (v < 0) return v;
+        v = (float)Math.Max(0, Math.Min(1, Math.Round(v * 50 + delta / 120.0) / 50));
+        Audio.SetVolume(v);
+        return v;
+    }
+
+    void ShowHud(float v)
+    {
+        hudVolume = v;
+        hudUntil = DateTime.Now.AddMilliseconds(1200);
+        hudTimer.Start();
+        RefreshCompact();
+    }
+
+    void ToggleMic()
+    {
+        bool? m = Audio.GetMute(Audio.Input);
+        if (m == null) return;
+        Audio.SetMute(Audio.Input, !m.Value);
+        micMuted = mutedByUs = !m.Value;
+        if (!open)
+        {
+            // Conferma visibile anche quando nessun programma sta usando il microfono
+            SelectPage("Controls");
+            holdUntil = DateTime.Now.AddSeconds(1.4);
+            SetOpen(true);
+        }
+        RefreshControls(); RefreshCompact();
+    }
+
+    void WatchMic()
+    {
+        bool used = Audio.MicInUse(), muted = Audio.GetMute(Audio.Input) == true;
+        if (used == micInUse && muted == micMuted) return;
+        micInUse = used; micMuted = muted;
+        if (!muted) mutedByUs = false;
+        RefreshCompact();
+    }
+
+    void SetAwake(bool on)
+    {
+        awake = on;
+        Native.SetThreadExecutionState(on ? 0x80000003 : 0x80000000);
+        RefreshControls();
+    }
+
+    void RefreshControls()
+    {
+        float v = Audio.GetVolume();
+        bool off = v <= 0 || Audio.GetMute(Audio.Output) == true;
+        bool? mic = Audio.GetMute(Audio.Input);
+        if (testDir == null) micMuted = mic == true;
+        DrawControls(v, off, Audio.OutputName(), testDir != null || mic != null);
+    }
+
+    void DrawControls(float v, bool off, string device, bool hasMic)
+    {
+        F<TextBlock>("OutName").Text = v < 0 ? "Nessuna uscita audio" : device;
+        F<TextBlock>("VolText").Text = v < 0 ? "" : off ? "Muto" : Math.Round(v * 100) + "%";
+        // Mai piu' corto della sua altezza: le estremita' restano sempre tonde
+        F<Border>("VolFill").Width = v <= 0 ? 0 : Math.Max(12, 386 * v);
+        F<Border>("VolFill").Opacity = off ? .35 : 1;
+        F<Path>("VolIcon").Data = (Geometry)host.FindResource(off ? "SpeakerOffIcon" : "SpeakerIcon");
+
+        F<Button>("MicButton").IsEnabled = hasMic;
+        F<Path>("MicGlyph").Data = (Geometry)host.FindResource(micMuted ? "MicOffIcon" : "MicIcon");
+        F<Path>("MicGlyph").Fill = micMuted ? new SolidColorBrush(Coral) : Brushes.White;
+        F<TextBlock>("MicState").Text = !hasMic ? "Non trovato" : (micMuted ? "Muto" : micInUse ? "In uso" : "Attivo") + (hotkey ? ", Ctrl+Alt+M" : "");
+        micLiquid.Flow(micMuted ? 1 : 0, 600);
+        F<Path>("AwakeGlyph").Fill = awake ? new SolidColorBrush(Lagoon) : Brushes.White;
+        F<TextBlock>("AwakeState").Text = awake ? "Resta acceso" : "Si spegne da solo";
+        awakeLiquid.Flow(awake ? 1 : 0, 600);
+    }
+
+    readonly Liquid micLiquid = new Liquid(Coral, 14, .42), awakeLiquid = new Liquid(Lagoon, 14, .42), runLiquid = new Liquid(Amber, 18, .62);
+    readonly Ruler ruler = new Ruler();
 
     // ---------- Timer ----------
 
@@ -734,10 +950,17 @@ class NotchWindow : Window
 
     void RefreshTimer()
     {
-        F<TextBlock>("TimerTitle").Text = timerDone ? "Tempo scaduto" : "Timer";
-        F<TextBlock>("TimerTitle").Foreground = timerDone ? new SolidColorBrush(Orange) : Brushes.White;
-        F<TextBlock>("TimerSub").Text = timerDone ? "Ne avvii un altro? Scegli i minuti" : "Scegli i minuti";
-        F<StackPanel>("Idle").Visibility = timerActive ? Visibility.Collapsed : Visibility.Visible;
+        F<TextBlock>("SetText").Text = Math.Round(ruler.Value).ToString();
+        F<TextBlock>("TimerTitle").Visibility = timerDone ? Visibility.Visible : Visibility.Collapsed;
+        F<StackPanel>("IdleTime").Visibility = timerDone ? Visibility.Collapsed : Visibility.Visible;
+        if (!timerActive) runLiquid.Flow(0, 1); // al prossimo avvio il liquido risale dal fondo
+        if (timerActive)
+        {
+            var left = timerPaused ? timerLeft : timerEnd - DateTime.Now;
+            runLiquid.Still = timerPaused;
+            runLiquid.Flow(Math.Max(0, Math.Min(1, left.TotalSeconds / timerTotal.TotalSeconds)), 300);
+        }
+        F<Grid>("Idle").Visibility = timerActive ? Visibility.Collapsed : Visibility.Visible;
         F<Grid>("Running").Visibility = timerActive ? Visibility.Visible : Visibility.Collapsed;
         F<TextBlock>("RunLabel").Text = timerPaused ? "In pausa" : "Timer";
         F<TextBlock>("RunText").Text = Fmt(timerActive ? Remaining : TimeSpan.Zero);
@@ -753,22 +976,24 @@ class NotchWindow : Window
         var shrink = new WF.ToolStripMenuItem("Riduci sulle finestre massimizzate") { Checked = true, CheckOnClick = true };
         shrink.CheckedChanged += delegate { shrinkOnMaximized = shrink.Checked; Retarget(); };
         menu.Items.Add(shrink);
+        var auto = new WF.ToolStripMenuItem("Avvia con Windows") { Checked = AutoStart, CheckOnClick = true };
+        auto.CheckedChanged += delegate { AutoStart = auto.Checked; };
+        menu.Items.Add(auto);
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add("Esci", null, delegate { Close(); });
-        var bmp = new System.Drawing.Bitmap(32, 32);
-        using (var g = System.Drawing.Graphics.FromImage(bmp))
+        tray = new WF.NotifyIcon { Icon = new System.Drawing.Icon(typeof(NotchWindow).Assembly.GetManifestResourceStream("Droplet.ico"), WF.SystemInformation.SmallIconSize), Text = "Droplet", Visible = true, ContextMenuStrip = menu };
+    }
+
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    static bool AutoStart
+    {
+        get { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue("Droplet") != null; }
+        set
         {
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using (var drop = new System.Drawing.Drawing2D.GraphicsPath())
-            {
-                drop.AddBezier(16f, 1f, 19f, 8f, 26f, 13f, 26f, 20.5f);
-                drop.AddArc(6f, 10.5f, 20f, 20f, 0f, 180f);
-                drop.AddBezier(6f, 20.5f, 6f, 13f, 13f, 8f, 16f, 1f);
-                drop.CloseFigure();
-                g.FillPath(System.Drawing.Brushes.White, drop);
-            }
+            using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
+                if (value) k.SetValue("Droplet", "\"" + typeof(NotchWindow).Assembly.Location + "\"");
+                else k.DeleteValue("Droplet", false);
         }
-        tray = new WF.NotifyIcon { Icon = System.Drawing.Icon.FromHandle(bmp.GetHicon()), Text = "Droplet", Visible = true, ContextMenuStrip = menu };
     }
 
     // ---------- Prova automatica: Droplet.exe --test <cartella> ----------
@@ -799,7 +1024,8 @@ class NotchWindow : Window
             var far = new Point(0, 270); var on = new Point(360, 5);
             cursor = delegate { return far; };
             Retarget(); await Task.Delay(900);
-            Shot("1-riposo"); Check("a riposo alta 30", h.X == 30);
+            if (part == "2") goto second;
+            Shot("1-riposo"); Check("a riposo nessuna goccia", F<Path>("CDrop").Opacity == 0); Check("a riposo alta 30", h.X == 30);
             Check("ciclo di rendering fermo a riposo", !animating);
 
             maximized = true; Retarget(); await Task.Delay(900);
@@ -809,11 +1035,12 @@ class NotchWindow : Window
             fullscreen = false; Retarget();
 
             cursor = delegate { return on; }; Enter(); await Task.Delay(120);
-            Check("non si apre subito", !open);
-            await Task.Delay(1100); Check("si apre dopo l'attesa", open && h.X == OpenH);
+            Check("non si apre subito", !open); Check("la goccia compare al passaggio", F<Path>("CDrop").Opacity > .3); Shot("1b-passaggio");
+            await Task.Delay(1100); Check("icone delle sezioni distanziate", Canvas.GetTop(F<Button>("TabShelf")) - Canvas.GetTop(F<Button>("TabMusic")) == 38);
+            Check("si apre dopo l'attesa", open && h.X == OpenH);
             Shot("2-musica-vuota");
             cursor = delegate { return far; }; await Task.Delay(1400);
-            Check("si chiude quando il mouse esce", !open && h.X == 30);
+            Check("si chiude quando il mouse esce", !open && h.X == 30); Check("la goccia sparisce di nuovo", F<Path>("CDrop").Opacity == 0);
 
             var dv = new DrawingVisual();
             using (var c = dv.RenderOpen())
@@ -830,26 +1057,52 @@ class NotchWindow : Window
             AddFiles(new[] { Environment.GetFolderPath(Environment.SpecialFolder.Windows), typeof(NotchWindow).Assembly.Location, System.IO.Path.Combine(testDir, "4-musica-aperta.png") });
             SelectPage("Shelf"); await Task.Delay(500); Shot("5-ripiano"); Check("tre file nel ripiano", files.Count == 3);
 
-            SelectPage("Timer"); await Task.Delay(300); Shot("6-timer-scelta");
+            var size = w.Target; var seen = new List<string>();
+            for (int i = 0; i < Pages.Length; i++) { StepPage(1); seen.Add(page); }
+            Check("la rotellina passa da tutte le sezioni e torna all'inizio", page == "Shelf" && new HashSet<string>(seen).Count == Pages.Length);
+            Check("la notch non cambia misura", w.Target == size && h.Target == OpenH);
+            if (part == "1") goto end;
+        second:
+            cursor = delegate { return on; }; SetOpen(true);
+            SelectPage("Timer"); await Task.Delay(900); Shot("6-timer-scelta");
+            ruler.Value = 500; Check("il righello resta nei limiti", ruler.Value == Ruler.Max); ruler.Value = 25;
             StartTimer(TimeSpan.FromMinutes(5)); timerEnd = DateTime.Now.AddSeconds(192); await Task.Delay(500); Shot("7-timer-in-corso");
             TogglePause(); var before = Remaining; await Task.Delay(1300); Check("la pausa ferma il tempo", Remaining == before);
             TogglePause(); AddMinute(); Check("+1 minuto", (Remaining - before).TotalSeconds >= 59);
             cursor = delegate { return far; }; await Task.Delay(1500); Shot("8-timer-chiuso");
             timerEnd = DateTime.Now; await Task.Delay(1300); Check("a fine timer si apre da sola", open && timerDone); Shot("9-timer-scaduto");
 
+            StopTimer(); holdUntil = DateTime.MinValue; await Task.Delay(700);
+            playing = false; title = null; cover = null; files.Clear(); RefreshMusic(); RefreshShelf();
+            ShowHud(.62f); await Task.Delay(700); Shot("a-volume-chiuso"); Check("indicatore del volume visibile", HudOn);
+            await Task.Delay(900); Check("indicatore del volume sparisce", !HudOn && F<Grid>("CHud").Visibility == Visibility.Collapsed);
+            micInUse = micMuted = true; RefreshCompact(); await Task.Delay(700); Shot("b-sei-muto");
+            // Audio reale: si legge e si riscrive lo stesso valore, per non cambiare nulla
+            float vol = Audio.GetVolume(); bool? outMute = Audio.GetMute(Audio.Output), inMute = Audio.GetMute(Audio.Input);
+            Audio.SetVolume(vol);
+            if (inMute != null) Audio.SetMute(Audio.Input, inMute.Value);
+            Check("volume letto e scritto", vol >= 0 && Math.Abs(Audio.GetVolume() - vol) < .011 && Audio.GetMute(Audio.Output) == outMute);
+            Check("nome dell'uscita audio letto", !string.IsNullOrEmpty(Audio.OutputName()));
+            log.AppendLine("microfono presente: " + (inMute != null) + ", in uso: " + Audio.MicInUse());
+            cursor = delegate { return on; }; SelectPage("Controls"); second.Stop(); SetOpen(true); second.Stop();
+            SetAwake(true); DrawControls(.62f, false, "Cuffie di esempio", true); await Task.Delay(900); Shot("c-controlli");
+            SetAwake(false); micMuted = micInUse = false;
+            var brand = ShowBrand(700); await Task.Delay(500); Shot("0-avvio"); await brand;
+
             await StartMedia();
             Check("collegamento ai controlli multimediali di Windows", manager != null);
             log.AppendLine("sessione multimediale presente ora: " + (session != null));
+        end: ;
         }
         catch (Exception ex) { log.AppendLine("ERRORE " + ex); }
-        File.WriteAllText(System.IO.Path.Combine(testDir, "esito.txt"), log.ToString());
+        File.WriteAllText(System.IO.Path.Combine(testDir, "esito" + part + ".txt"), log.ToString());
         Close();
     }
 }
 
 class DarkMenu : WF.ProfessionalColorTable
 {
-    static readonly System.Drawing.Color Bg = System.Drawing.Color.FromArgb(0x1C, 0x1C, 0x1E), Hi = System.Drawing.Color.FromArgb(0x3A, 0x3A, 0x3C), Accent = System.Drawing.Color.FromArgb(0x0A, 0x84, 0xFF);
+    static readonly System.Drawing.Color Bg = System.Drawing.Color.FromArgb(0x1C, 0x1C, 0x1E), Hi = System.Drawing.Color.FromArgb(0x3A, 0x3A, 0x3C), Accent = System.Drawing.Color.FromArgb(0x1B, 0x8A, 0x70);
     public override System.Drawing.Color ToolStripDropDownBackground { get { return Bg; } }
     public override System.Drawing.Color ImageMarginGradientBegin { get { return Bg; } }
     public override System.Drawing.Color ImageMarginGradientMiddle { get { return Bg; } }
@@ -861,6 +1114,137 @@ class DarkMenu : WF.ProfessionalColorTable
     public override System.Drawing.Color SeparatorLight { get { return Bg; } }
     public override System.Drawing.Color CheckBackground { get { return Accent; } }
     public override System.Drawing.Color CheckSelectedBackground { get { return Accent; } }
+}
+
+// Superficie che si riempie di liquido. L'onda si muove solo se e' visibile e riempita a meta': altrimenti non consuma nulla.
+class Liquid : FrameworkElement
+{
+    static readonly DependencyProperty LevelProperty = DependencyProperty.Register("Level", typeof(double), typeof(Liquid), new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+    static readonly DependencyProperty PhaseProperty = DependencyProperty.Register("Phase", typeof(double), typeof(Liquid), new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+    static readonly Brush Card = new SolidColorBrush(Color.FromRgb(0x1C, 0x1C, 0x1E));
+    readonly Brush front, back;
+    readonly double radius;
+    double target;
+    bool waving, still, rising;
+    public bool Still { set { still = value; UpdateWave(); } }
+
+    public Liquid(Color c, double radius, double light)
+    {
+        this.radius = radius;
+        front = Deep(c, light);
+        back = Deep(c, light * .6);
+        IsVisibleChanged += delegate { UpdateWave(); };
+    }
+
+    // Scurisce tenendo il colore saturo: con la trasparenza sul grigio diventerebbe fangoso
+    static Brush Deep(Color c, double light)
+    {
+        Func<byte, byte> f = delegate(byte v) { return (byte)(255 * light * Math.Pow(v / 255.0, 1.6)); };
+        return new SolidColorBrush(Color.FromRgb(f(c.R), f(c.G), f(c.B)));
+    }
+
+    public void Flow(double level, int ms)
+    {
+        if (Math.Abs(level - target) < 1e-6) return;
+        target = level; rising = true;
+        var a = new DoubleAnimation(level, TimeSpan.FromMilliseconds(ms)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+        a.Completed += delegate { if (target == level) { rising = false; UpdateWave(); } };
+        BeginAnimation(LevelProperty, a);
+        UpdateWave();
+    }
+
+    void UpdateWave()
+    {
+        bool on = IsVisible && !still && (rising || (target > 0 && target < 1));
+        if (on == waving) return;
+        waving = on;
+        double now = (double)GetValue(PhaseProperty);
+        if (!on) { BeginAnimation(PhaseProperty, null); SetValue(PhaseProperty, now); return; }
+        var a = new DoubleAnimation(now, now + 2 * Math.PI, TimeSpan.FromSeconds(3.2)) { RepeatBehavior = RepeatBehavior.Forever };
+        Timeline.SetDesiredFrameRate(a, 30);
+        BeginAnimation(PhaseProperty, a);
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        double W = ActualWidth, H = ActualHeight, level = (double)GetValue(LevelProperty), phase = (double)GetValue(PhaseProperty);
+        var shape = new RectangleGeometry(new Rect(0, 0, W, H), radius, radius);
+        dc.DrawGeometry(Card, null, shape);
+        if (level <= 0) return;
+        dc.PushClip(shape);
+        double amp = Math.Min(4, Math.Min(level, 1 - level) * H * .5);
+        Wave(dc, back, W, H, level, amp, phase + 2);
+        Wave(dc, front, W, H, level, amp, -phase);
+        dc.Pop();
+    }
+
+    static void Wave(DrawingContext dc, Brush b, double W, double H, double level, double amp, double phase)
+    {
+        var g = new StreamGeometry();
+        using (var x = g.Open())
+        {
+            x.BeginFigure(new Point(0, H), true, true);
+            for (double i = 0; i <= W; i += 6) x.LineTo(new Point(i, H * (1 - level) + amp * Math.Sin(i / W * 4 * Math.PI + phase)), true, true);
+            x.LineTo(new Point(W, H * (1 - level)), true, true);
+            x.LineTo(new Point(W, H), true, true);
+        }
+        dc.DrawGeometry(b, null, g);
+    }
+}
+
+// Righello dei minuti: si trascina o si scorre con la rotellina
+class Ruler : FrameworkElement
+{
+    public const int Max = 180;
+    const double Pitch = 9;
+    static readonly DependencyProperty ValueProperty = DependencyProperty.Register("Value", typeof(double), typeof(Ruler), new FrameworkPropertyMetadata(25.0, FrameworkPropertyMetadataOptions.AffectsRender,
+        delegate(DependencyObject d, DependencyPropertyChangedEventArgs e) { var r = (Ruler)d; if (r.Changed != null) r.Changed(); }, delegate(DependencyObject d, object v) { return Math.Max(1.0, Math.Min(Max, (double)v)); }));
+    public Action Changed;
+    double grabX, grabValue, goal = 25;
+
+    public double Value
+    {
+        get { return (double)GetValue(ValueProperty); }
+        set { BeginAnimation(ValueProperty, null); SetValue(ValueProperty, value); goal = Value; }
+    }
+
+    void Glide(double to)
+    {
+        goal = Math.Max(1, Math.Min(Max, Math.Round(to)));
+        BeginAnimation(ValueProperty, new DoubleAnimation(goal, TimeSpan.FromMilliseconds(200)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e) { e.Handled = true; Glide(goal + (e.Delta > 0 ? 1 : -1)); }
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) { grabX = e.GetPosition(this).X; grabValue = Value; CaptureMouse(); }
+    protected override void OnMouseMove(MouseEventArgs e) { if (IsMouseCaptured) Value = grabValue - (e.GetPosition(this).X - grabX) / Pitch; }
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        if (!IsMouseCaptured) return;
+        ReleaseMouseCapture();
+        double x = e.GetPosition(this).X;
+        Glide(Math.Abs(x - grabX) < 3 ? Value + (x - ActualWidth / 2) / Pitch : Value); // un clic porta li' il righello
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        double W = ActualWidth, mid = W / 2, v = Value;
+        dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, W, ActualHeight));
+        var face = new Typeface(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+        for (int i = Math.Max(0, (int)(v - mid / Pitch)); i <= Math.Min(Max, (int)(v + mid / Pitch) + 1); i++)
+        {
+            double x = mid + (i - v) * Pitch, near = Math.Max(0, 1 - Math.Abs(x - mid) / mid);
+            bool major = i % 5 == 0;
+            dc.PushOpacity(Math.Min(1, near * 1.6) * (major ? .9 : .4));
+            dc.DrawRoundedRectangle(Brushes.White, null, new Rect(x - 1, 6, 2, major ? 18 : 11), 1, 1);
+            if (major && i > 0)
+            {
+                var t = new FormattedText(i.ToString(), System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, 11, Brushes.White);
+                dc.DrawText(t, new Point(x - t.Width / 2, 31));
+            }
+            dc.Pop();
+        }
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(0xFF, 0xB3, 0x40)), null, new Rect(mid - 1.75, 0, 3.5, 28), 1.75, 1.75);
+    }
 }
 
 static class Native
@@ -875,6 +1259,9 @@ static class Native
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, int mods, int key);
+    [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint s);
+    [DllImport("kernel32.dll")] public static extern ulong GetTickCount64();
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
     static extern void SHCreateItemFromParsingName(string path, IntPtr bc, [MarshalAs(UnmanagedType.LPStruct)] Guid iid, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory item);
@@ -896,5 +1283,121 @@ static class Native
         }
         catch { return null; }
         finally { if (hb != IntPtr.Zero) DeleteObject(hb); }
+    }
+}
+
+// Volume e muto dei dispositivi predefiniti di Windows (Core Audio)
+static class Audio
+{
+    public const int Output = 0, Input = 1;
+
+    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Enumerator { }
+    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IEnumerator
+    {
+        void EnumAudioEndpoints();
+        [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IDevice device);
+    }
+    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IDevice
+    {
+        void Activate([MarshalAs(UnmanagedType.LPStruct)] Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o);
+        void OpenPropertyStore(int access, out IStore store);
+    }
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IStore { void GetCount(); void GetAt(); void GetValue(ref Key key, out Variant v); }
+    [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IVolume
+    {
+        void Register(); void Unregister(); void ChannelCount(); void SetLevelDb();
+        void SetLevel(float v, [MarshalAs(UnmanagedType.LPStruct)] Guid ctx);
+        void GetLevelDb();
+        void GetLevel(out float v);
+        void SetChannelDb(); void SetChannel(); void GetChannelDb(); void GetChannel();
+        void SetMute([MarshalAs(UnmanagedType.Bool)] bool m, [MarshalAs(UnmanagedType.LPStruct)] Guid ctx);
+        void GetMute([MarshalAs(UnmanagedType.Bool)] out bool m);
+    }
+    [StructLayout(LayoutKind.Sequential)] struct Key { public Guid Id; public int Pid; }
+    [StructLayout(LayoutKind.Sequential)] struct Variant { public short Type, A, B, C; public IntPtr P, Q; }
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref Variant v);
+
+    static IDevice Device(int flow)
+    {
+        IDevice d;
+        return ((IEnumerator)new Enumerator()).GetDefaultAudioEndpoint(flow, flow == Input ? 2 : 0, out d) == 0 ? d : null;
+    }
+    // Si riapre ogni volta: cosi' segue subito le cuffie che colleghi o scolleghi
+    static T With<T>(int flow, T fallback, Func<IVolume, T> f)
+    {
+        try
+        {
+            var d = Device(flow);
+            if (d == null) return fallback;
+            object o;
+            d.Activate(typeof(IVolume).GUID, 23, IntPtr.Zero, out o);
+            return f((IVolume)o);
+        }
+        catch { return fallback; }
+    }
+    public static float GetVolume() { return With(Output, -1f, delegate(IVolume v) { float x; v.GetLevel(out x); return x; }); }
+    public static void SetVolume(float x)
+    {
+        With(Output, 0, delegate(IVolume v)
+        {
+            float before; v.GetLevel(out before);
+            v.SetLevel(x, Guid.Empty);
+            bool m; v.GetMute(out m);
+            if (m && x > before) v.SetMute(false, Guid.Empty);
+            return 0;
+        });
+    }
+    public static bool? GetMute(int flow) { return With<bool?>(flow, null, delegate(IVolume v) { bool m; v.GetMute(out m); return m; }); }
+    public static void SetMute(int flow, bool m) { With(flow, 0, delegate(IVolume v) { v.SetMute(m, Guid.Empty); return 0; }); }
+
+    public static string OutputName()
+    {
+        try
+        {
+            IStore s;
+            Device(Output).OpenPropertyStore(0, out s);
+            var k = new Key { Id = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), Pid = 14 };
+            Variant v;
+            s.GetValue(ref k, out v);
+            var name = v.Type == 31 ? Marshal.PtrToStringUni(v.P) : null;
+            PropVariantClear(ref v);
+            return name;
+        }
+        catch { return null; }
+    }
+
+    // Windows annota qui quali programmi stanno usando il microfono: fine = 0 vuol dire "ancora in corso"
+    public static bool MicInUse()
+    {
+        try
+        {
+            using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"))
+                return k != null && InUse(k);
+        }
+        catch { return false; }
+    }
+    // Se un programma va in crash la voce resta aperta per sempre: vale solo se e' di questa accensione e il programma gira ancora
+    static bool Fresh(long start, string name)
+    {
+        if (DateTime.FromFileTimeUtc(start) < DateTime.UtcNow.AddMilliseconds(-(double)Native.GetTickCount64())) return false;
+        if (!name.Contains("#")) return true;
+        var ps = System.Diagnostics.Process.GetProcessesByName(System.IO.Path.GetFileNameWithoutExtension(name.Substring(name.LastIndexOf('#') + 1)));
+        foreach (var p in ps) p.Dispose();
+        return ps.Length > 0;
+    }
+    static bool InUse(Microsoft.Win32.RegistryKey k)
+    {
+        foreach (var n in k.GetSubKeyNames())
+            using (var s = k.OpenSubKey(n))
+            {
+                var start = s.GetValue("LastUsedTimeStart"); var stop = s.GetValue("LastUsedTimeStop");
+                if (start is long && stop is long && (long)start != 0 && (long)stop == 0 && Fresh((long)start, n)) return true;
+                if (n == "NonPackaged" && InUse(s)) return true;
+            }
+        return false;
     }
 }

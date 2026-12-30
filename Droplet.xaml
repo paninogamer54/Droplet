@@ -1,4 +1,4 @@
-<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+﻿<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       x:Name="Host" Width="720" Height="280" UseLayoutRounding="True"
       TextElement.FontFamily="Segoe UI Variable Text, Segoe UI" TextElement.Foreground="White"
@@ -10,10 +10,27 @@
     <SolidColorBrush x:Key="Dim" Color="#8E8E93"/>
     <SolidColorBrush x:Key="Card" Color="#1C1C1E"/>
 
+    <!-- Colori di Droplet: ognuno ha un solo significato -->
+    <SolidColorBrush x:Key="Lagoon" Color="#4DE8C2"/>      <!-- marchio, selezionato, acceso -->
+    <SolidColorBrush x:Key="LagoonDeep" Color="#0D2F28"/>  <!-- sfondo dietro a Lagoon -->
+    <SolidColorBrush x:Key="Amber" Color="#FFB340"/>       <!-- il tempo che scorre -->
+    <SolidColorBrush x:Key="Coral" Color="#FF6B5E"/>       <!-- attenzione: microfono muto -->
+
+    <!-- Logo: una goccia che sta per staccarsi dal bordo dello schermo (griglia 32x32) -->
+    <Geometry x:Key="Logo">M4,0 C10,0 12.5,3 13,7 C13.4,10.5 7,14.5 7,21 A9,9 0 0 0 25,21 C25,14.5 18.6,10.5 19,7 C19.5,3 22,0 28,0 Z</Geometry>
+    <Geometry x:Key="Drop">M8,1 C9.5,4.5 13,7 13,10.6 A5,5 0 0 1 3,10.6 C3,7 6.5,4.5 8,1 Z</Geometry>
+
     <!-- Icone piene disegnate sulla stessa griglia 16x16 -->
     <Geometry x:Key="NoteIcon">M5,3.2 L13.5,1.5 V11.2 A2.3,2 0 1 1 12,9.4 V5 L6.5,6.1 V12.9 A2.3,2 0 1 1 5,11.1 Z</Geometry>
     <Geometry x:Key="FolderIcon">M1.5,4 A1.5,1.5 0 0 1 3,2.5 H6 L7.5,4.2 H13 A1.5,1.5 0 0 1 14.5,5.7 V12 A1.5,1.5 0 0 1 13,13.5 H3 A1.5,1.5 0 0 1 1.5,12 Z</Geometry>
     <Geometry x:Key="TimerIcon">F0 M1.8,8.8 A6.2,6.2 0 1 1 14.2,8.8 A6.2,6.2 0 1 1 1.8,8.8 Z M7.3,5 H8.7 V9.4 H7.3 Z M6.2,0.6 H9.8 V1.9 H6.2 Z</Geometry>
+
+    <Geometry x:Key="ControlsIcon">F1 M1.5,4.2 H14.5 V5.8 H1.5 Z M1.5,10.2 H14.5 V11.8 H1.5 Z M7.9,5 A2.6,2.6 0 1 1 13.1,5 A2.6,2.6 0 1 1 7.9,5 Z M2.9,11 A2.6,2.6 0 1 1 8.1,11 A2.6,2.6 0 1 1 2.9,11 Z</Geometry>
+    <Geometry x:Key="SpeakerIcon">F1 M2,6 H4.5 L8.5,2.5 V13.5 L4.5,10 H2 Z M10.2,5 A4.2,4.2 0 0 1 10.2,11 L11.2,12 A5.6,5.6 0 0 0 11.2,4 Z</Geometry>
+    <Geometry x:Key="SpeakerOffIcon">F1 M2,6 H4.5 L8.5,2.5 V13.5 L4.5,10 H2 Z M10.6,5.4 L11.6,4.4 L15.4,9.6 L14.4,10.6 Z M14.4,4.4 L15.4,5.4 L11.6,10.6 L10.6,9.6 Z</Geometry>
+    <Geometry x:Key="MicIcon">F1 M5.5,4 A2.5,2.5 0 0 1 10.5,4 V7.5 A2.5,2.5 0 0 1 5.5,7.5 Z M3,7.5 H4.3 A3.7,3.7 0 0 0 11.7,7.5 H13 A5,5 0 0 1 8.7,12.4 V15 H7.3 V12.4 A5,5 0 0 1 3,7.5 Z</Geometry>
+    <Geometry x:Key="MicOffIcon">F1 M5.5,4 A2.5,2.5 0 0 1 10.5,4 V7.5 A2.5,2.5 0 0 1 5.5,7.5 Z M3,7.5 H4.3 A3.7,3.7 0 0 0 11.7,7.5 H13 A5,5 0 0 1 8.7,12.4 V15 H7.3 V12.4 A5,5 0 0 1 3,7.5 Z M2.2,1.4 L14.6,13.8 L13.6,14.8 L1.2,2.4 Z</Geometry>
+    <Geometry x:Key="SunIcon">F1 M4.6,8 A3.4,3.4 0 1 1 11.4,8 A3.4,3.4 0 1 1 4.6,8 Z M7.3,0.8 H8.7 V3 H7.3 Z M7.3,13 H8.7 V15.2 H7.3 Z M0.8,7.3 H3 V8.7 H0.8 Z M13,7.3 H15.2 V8.7 H13 Z M2.4,3.4 L3.4,2.4 L5,4 L4,5 Z M12.6,2.4 L13.6,3.4 L12,5 L11,4 Z M3.4,13.6 L2.4,12.6 L4,11 L5,12 Z M13.6,12.6 L12.6,13.6 L11,12 L12,11 Z</Geometry>
 
     <Style x:Key="Tip" TargetType="ToolTip">
       <Setter Property="Template">
@@ -27,7 +44,7 @@
       </Setter>
     </Style>
 
-    <!-- Tutti i pulsanti sono cerchi: larghezza e altezza vanno tenute uguali -->
+    <!-- Pulsanti tondi (sezioni e musica): larghezza e altezza vanno tenute uguali -->
     <Style TargetType="Button">
       <Setter Property="Foreground" Value="White"/>
       <Setter Property="Background" Value="Transparent"/>
@@ -89,20 +106,41 @@
       <Setter Property="Height" Value="38"/>
       <Setter Property="Margin" Value="9,0"/>
     </Style>
-    <Style x:Key="Preset" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Background" Value="{StaticResource Card}"/>
-      <Setter Property="FontFamily" Value="{StaticResource Display}"/>
-      <Setter Property="FontSize" Value="20"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Width" Value="56"/>
-      <Setter Property="Height" Value="56"/>
-      <Setter Property="Margin" Value="0,0,12,0"/>
-    </Style>
-    <Style x:Key="Round" TargetType="Button" BasedOn="{StaticResource Preset}">
-      <Setter Property="Background" Value="#2C2C2E"/>
-      <Setter Property="Width" Value="50"/>
-      <Setter Property="Height" Value="50"/>
-      <Setter Property="Margin" Value="0,0,10,0"/>
+    <!-- Superfici morbide (timer e controlli) -->
+    <Style x:Key="Soft" TargetType="Button">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background" Value="#24FFFFFF"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Width" Value="44"/>
+      <Setter Property="Height" Value="44"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid x:Name="G" Background="Transparent" RenderTransformOrigin=".5,.5">
+              <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
+              <Border Background="{TemplateBinding Background}" CornerRadius="14"/>
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+              <Border x:Name="H" Background="White" Opacity="0" CornerRadius="14" IsHitTestVisible="False"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="H" Property="Opacity" Value=".07"/></Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="G" Storyboard.TargetProperty="RenderTransform.ScaleX" To=".95" Duration="0:0:0.08"/>
+                  <DoubleAnimation Storyboard.TargetName="G" Storyboard.TargetProperty="RenderTransform.ScaleY" To=".95" Duration="0:0:0.08"/>
+                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="G" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.25"/>
+                  <DoubleAnimation Storyboard.TargetName="G" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.25"/>
+                </Storyboard></BeginStoryboard></Trigger.ExitActions>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
   </Grid.Resources>
 
@@ -115,6 +153,11 @@
     <!-- Chiusa -->
     <Grid x:Name="Compact" HorizontalAlignment="Center" VerticalAlignment="Top" Height="30">
       <Border x:Name="CArt" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Width="20" Height="20" CornerRadius="6"/>
+      <Path x:Name="CDrop" Opacity="0" Data="{StaticResource Drop}" Fill="{StaticResource Lagoon}" Stretch="Uniform" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      <Grid x:Name="CHud" Width="150" Height="5" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0">
+        <Border CornerRadius="2.5" Background="#38383A"/>
+        <Border x:Name="CHudFill" CornerRadius="2.5" Background="{StaticResource Lagoon}" HorizontalAlignment="Left"/>
+      </Grid>
       <Path x:Name="CIcon" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0"/>
       <StackPanel x:Name="CBars" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" Height="14"/>
       <TextBlock x:Name="CText" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" Typography.NumeralAlignment="Tabular"/>
@@ -125,11 +168,13 @@
       <Grid.RenderTransform><ScaleTransform x:Name="OpenScale"/></Grid.RenderTransform>
       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
 
-      <Grid Grid.Column="1">
-        <Button x:Name="TabMusic" Style="{StaticResource Tab}" VerticalAlignment="Top"><Path Style="{StaticResource TabIcon}" Data="{StaticResource NoteIcon}"/></Button>
-        <Button x:Name="TabShelf" Style="{StaticResource Tab}" VerticalAlignment="Center"><Path Style="{StaticResource TabIcon}" Data="{StaticResource FolderIcon}"/></Button>
-        <Button x:Name="TabTimer" Style="{StaticResource Tab}" VerticalAlignment="Bottom"><Path Style="{StaticResource TabIcon}" Data="{StaticResource TimerIcon}"/></Button>
-      </Grid>
+      <!-- Giostra: se ne vedono tre, le altre scorrono. La notch non cresce mai. -->
+      <Canvas x:Name="Tabs" Grid.Column="1" Width="32" Height="108" Background="Transparent">
+        <Button x:Name="TabMusic" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource NoteIcon}"/></Button>
+        <Button x:Name="TabShelf" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource FolderIcon}"/></Button>
+        <Button x:Name="TabTimer" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource TimerIcon}"/></Button>
+        <Button x:Name="TabControls" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource ControlsIcon}"/></Button>
+      </Canvas>
 
       <!-- Musica -->
       <Grid x:Name="PageMusic" Margin="0,0,18,0">
@@ -173,30 +218,70 @@
         <Button x:Name="ClearShelf" Style="{StaticResource Media}" Content="&#xE711;" Width="28" Height="28" FontSize="10" Background="#2C2C2E" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="Svuota il ripiano. I file originali restano dove sono."/>
       </Grid>
 
-      <!-- Timer -->
+      <!-- Timer: un righello da far scorrere; quando parte, il tempo e' un liquido che si svuota -->
       <Grid x:Name="PageTimer" Margin="0,0,18,0" Visibility="Collapsed">
-        <StackPanel x:Name="Idle" VerticalAlignment="Center">
-          <TextBlock x:Name="TimerTitle" FontFamily="{StaticResource Display}" FontSize="15" FontWeight="SemiBold"/>
-          <TextBlock x:Name="TimerSub" FontSize="13" Foreground="{StaticResource Dim}" Margin="0,0,0,12"/>
-          <StackPanel x:Name="Presets" Orientation="Horizontal">
-            <Button Style="{StaticResource Preset}" Content="1" Tag="1"/>
-            <Button Style="{StaticResource Preset}" Content="5" Tag="5"/>
-            <Button Style="{StaticResource Preset}" Content="10" Tag="10"/>
-            <Button Style="{StaticResource Preset}" Content="25" Tag="25"/>
-            <Button Style="{StaticResource Preset}" Content="45" Tag="45"/>
-          </StackPanel>
-        </StackPanel>
+        <!-- Avvia sta nello stesso punto e con la stessa forma di Pausa: e' un solo tasto che cambia -->
+        <Grid x:Name="Idle">
+          <Border Background="{StaticResource Card}" CornerRadius="18"/>
+          <Grid Margin="12,0,76,0">
+            <StackPanel x:Name="IdleTime" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,4,0,0">
+              <TextBlock x:Name="SetText" FontFamily="{StaticResource Display}" FontSize="32" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
+              <TextBlock Text="min" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Dim}" VerticalAlignment="Bottom" Margin="5,0,0,6"/>
+            </StackPanel>
+            <TextBlock x:Name="TimerTitle" Text="Tempo scaduto" FontFamily="{StaticResource Display}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource Amber}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,13,0,0"/>
+            <Grid x:Name="RulerHost" Height="50" VerticalAlignment="Bottom" Margin="0,0,0,6" Background="Transparent" Cursor="SizeWE"/>
+          </Grid>
+          <Button x:Name="TStart" Style="{StaticResource Soft}" FontFamily="{StaticResource Icons}" FontSize="18" Content="&#xF5B0;" Background="{StaticResource Amber}" Foreground="Black" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0"/>
+        </Grid>
         <Grid x:Name="Running" Visibility="Collapsed">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Button x:Name="TPause" Style="{StaticResource Round}" FontFamily="{StaticResource Icons}" FontSize="19" FontWeight="Normal" Background="#4A2E03" Foreground="#FF9F0A"/>
-            <Button x:Name="TStop" Style="{StaticResource Round}" FontFamily="{StaticResource Icons}" FontSize="15" FontWeight="Normal" Content="&#xE711;"/>
-            <Button x:Name="TPlus" Style="{StaticResource Round}" FontSize="15" Content="+1"/>
+          <Grid x:Name="RunLiquid"/>
+          <StackPanel VerticalAlignment="Center" Margin="20,0,0,6">
+            <TextBlock x:Name="RunLabel" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Amber}" Margin="2,0,0,-7"/>
+            <TextBlock x:Name="RunText" FontFamily="{StaticResource Display}" FontSize="46" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
           </StackPanel>
-          <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,6">
-            <TextBlock x:Name="RunLabel" FontSize="13" Foreground="{StaticResource Dim}" HorizontalAlignment="Right" Margin="0,0,2,-6"/>
-            <TextBlock x:Name="RunText" FontFamily="{StaticResource Display}" FontSize="48" Foreground="#FF9F0A" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0">
+            <Button x:Name="TPlus" Style="{StaticResource Soft}" FontWeight="SemiBold" Content="+1" Margin="0,0,8,0"/>
+            <Button x:Name="TStop" Style="{StaticResource Soft}" FontFamily="{StaticResource Icons}" Content="&#xE711;" Margin="0,0,8,0"/>
+            <Button x:Name="TPause" Style="{StaticResource Soft}" FontFamily="{StaticResource Icons}" FontSize="18" Background="{StaticResource Amber}" Foreground="Black"/>
           </StackPanel>
         </Grid>
+      </Grid>
+
+      <!-- Controlli: le due superfici si riempiono di liquido quando sono accese -->
+      <Grid x:Name="PageControls" Margin="0,0,18,0" Visibility="Collapsed">
+        <Grid x:Name="VolTrack" Width="386" Height="44" VerticalAlignment="Top" Background="Transparent" Cursor="Hand">
+          <Path x:Name="VolIcon" Data="{StaticResource SpeakerIcon}" Fill="White" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="1,1,0,0"/>
+          <TextBlock x:Name="OutName" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="24,0,50,0"/>
+          <TextBlock x:Name="VolText" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Dim}" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
+          <Border Height="12" CornerRadius="6" Background="#2C2C2E" VerticalAlignment="Bottom" Margin="0,0,0,7"/>
+          <Border x:Name="VolFill" Height="12" CornerRadius="6" Background="#F2F2F7" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,7"/>
+        </Grid>
+        <Button x:Name="MicButton" Style="{StaticResource Soft}" Width="187" Height="58" Background="Transparent" HorizontalAlignment="Left" VerticalAlignment="Bottom" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+          <Grid>
+            <Grid x:Name="MicLiquid"/>
+            <Path x:Name="MicGlyph" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,0,0"/>
+            <StackPanel VerticalAlignment="Center" Margin="44,0,8,0">
+              <TextBlock Text="Microfono" FontSize="13" FontWeight="SemiBold"/>
+              <TextBlock x:Name="MicState" FontSize="12" Foreground="#B0B0B6"/>
+            </StackPanel>
+          </Grid>
+        </Button>
+        <Button x:Name="AwakeButton" Style="{StaticResource Soft}" Width="187" Height="58" Background="Transparent" HorizontalAlignment="Right" VerticalAlignment="Bottom" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+          <Grid>
+            <Grid x:Name="AwakeLiquid"/>
+            <Path x:Name="AwakeGlyph" Data="{StaticResource SunIcon}" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,0,0"/>
+            <StackPanel VerticalAlignment="Center" Margin="44,0,8,0">
+              <TextBlock Text="Schermo" FontSize="13" FontWeight="SemiBold"/>
+              <TextBlock x:Name="AwakeState" FontSize="12" Foreground="#B0B0B6"/>
+            </StackPanel>
+          </Grid>
+        </Button>
+      </Grid>
+
+      <!-- Firma: compare solo all'avvio -->
+      <Grid x:Name="Brand" Grid.ColumnSpan="2" Background="Black" Margin="0,-18,0,0" Visibility="Collapsed">
+        <Path Data="{StaticResource Logo}" Fill="{StaticResource Lagoon}" Stretch="Uniform" Width="58" HorizontalAlignment="Center" VerticalAlignment="Top"/>
+        <TextBlock Text="Droplet" FontFamily="{StaticResource Display}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8"/>
       </Grid>
     </Grid>
   </Grid>
