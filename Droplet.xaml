@@ -544,6 +544,10 @@
           <ScrollViewer x:Name="PassScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" MaxHeight="236" Focusable="False"><TextBlock x:Name="PassText" FontSize="14" LineHeight="20" Foreground="#E8E8ED" TextWrapping="Wrap" Margin="6,0,6,2"/></ScrollViewer>
           <StackPanel x:Name="PassEnd" Orientation="Horizontal" Margin="0,14,0,0"/>
         </StackPanel>
+        <StackPanel x:Name="PlanBox" VerticalAlignment="Top" Margin="8,0,8,0" Visibility="Collapsed">
+          <StackPanel x:Name="PlanRows" Margin="6,0,6,12"/>
+          <StackPanel x:Name="PlanEnd" Orientation="Horizontal"/>
+        </StackPanel>
         <Grid x:Name="ChatSetup" VerticalAlignment="Top" Height="62" Margin="4,0,4,0">
           <Button x:Name="UseLocal" Style="{StaticResource Soft}" Width="218" Height="58" Background="{StaticResource Card}" HorizontalAlignment="Left" VerticalAlignment="Top" HorizontalContentAlignment="Stretch">
             <Grid><Path Data="{StaticResource ScreenIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="15,0,0,0"/><StackPanel Margin="43,0,6,1"><TextBlock Text="Sul mio PC" FontSize="13" FontWeight="SemiBold"/><TextBlock x:Name="UseLocalText" Text="LM Studio o Ollama" FontSize="12" Foreground="#98989F"/></StackPanel></Grid>

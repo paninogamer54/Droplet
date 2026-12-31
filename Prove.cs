@@ -345,7 +345,7 @@ partial class NotchWindow
         talk.Add(new Turn { Question = "Ciao", Answer = "Ciao a te" }); AddTurn(talk[0]); RefreshAi(); Retarget(); await Task.Delay(700); Shot("v3-risposta", 420); Check("con una risposta si vede solo quella", Only("ChatScroll"));
         Choose(true); await Task.Delay(700); Shot("v4-selettore-con-risposta", 420); Check("selettore sopra la conversazione: solo il selettore", Only("Brains"));
         Choose(false); EnterKey(true); await Task.Delay(700); Check("chiave: solo la barra", Only(null)); EnterKey(false); await Task.Delay(700); Check("tornando indietro la risposta c'e' ancora", Only("ChatScroll"));
-        StopChat(true); await Task.Delay(700); StartChat(); await Task.Delay(700); Check("chiusa e riaperta: solo la risposta", Only("ChatScroll"));
+        StopChat(true); await Task.Delay(700); StartChat(); await Task.Delay(700); Check("chiusa e riaperta: conversazione nuova", talk.Count == 0 && Only(null) && h.X == BarH);
         Choose(true); Look(service); F<TextBlock>("DropKey").RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent }); await Task.Delay(700); Shot("v5-chiave-tolta", 420); Check("tolta la chiave: solo la prima scelta", Only("ChatSetup") && h.X == ChatHeight);
         StopChat(true); await Task.Delay(800);
     }

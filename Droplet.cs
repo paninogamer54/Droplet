@@ -614,7 +614,7 @@ partial class NotchWindow : Window
         else if (rec) label = countdown > 0 ? countdown.ToString() : Fmt(recorder.Elapsed);
         else if (timer) { label = Fmt(Remaining); textTint = Amber; }
         else if (down) label = TransferLabel();
-        else if (chat) { label = unread ? "Risposta pronta" : "Sta rispondendo"; if (unread) textTint = Lagoon; }
+        else if (chat) { label = plan != null ? "Ti aspetta" : unread ? "Risposta pronta" : "Sta rispondendo"; if (plan != null) textTint = Amber; else if (unread) textTint = Lagoon; }
         else if (agent) { label = Busy.Waiting ? "Ti aspetta" : Long(Busy); if (Busy.Waiting) textTint = Amber; }
         else if (shelf) label = Kept + " file";
         else if (music) bars = true;
@@ -623,7 +623,7 @@ partial class NotchWindow : Window
         bool plain = !shot && !HudOn && !rec, bar = plain && down && !timer && TransferPart() >= 0;
         leftAct = shot ? (noteIcon == "TextIcon" ? "text" : visiting.Count > 0 ? "files" : null) : rec ? "rec" : mute ? "mute" : music ? "music" : down ? "down" : chat ? "ai" : agent ? "agent" : shelf ? "files" : timer ? "timer" : null;
         rightAct = shot ? leftAct : rec ? "rec" : timer ? "timer" : down ? "down" : chat ? "ai" : agent ? "agent" : shelf ? "files" : music ? "music" : mute ? "mute" : null;
-        string key = hinting ? "hint" : shot ? (failed ? captureError : noteIcon + note) : HudOn ? "hud" : leftAct + "/" + rightAct + (chat && unread) + (agent && Busy.Waiting); bool same = key == seenKey;
+        string key = hinting ? "hint" : shot ? (failed ? captureError : noteIcon + note) : HudOn ? "hud" : leftAct + "/" + rightAct + (chat && unread) + (chat && plan != null) + (agent && Busy.Waiting); bool same = key == seenKey;
         bool empty = !shot && !HudOn && leftAct == null && rightAct == null;
         if (!same) { seenKey = key; Ghost(!wasEmpty, !empty); wasEmpty = empty; }
         F<Grid>("CDown").Visibility = bar ? Visibility.Visible : Visibility.Collapsed;
@@ -701,7 +701,7 @@ partial class NotchWindow : Window
     DateTimeOffset positionAt;
     int mediaVersion;
 
-    static Task<T> Await<T>(IAsyncOperation<T> op)
+    public static Task<T> Await<T>(IAsyncOperation<T> op)
     {
         var tcs = new TaskCompletionSource<T>();
         op.Completed = delegate(IAsyncOperation<T> o, AsyncStatus s)
@@ -1012,6 +1012,7 @@ partial class NotchWindow : Window
         return v;
     }
 
+    public static float Loud = -1; // volume chiesto durante le prove
     void ShowHud(float v)
     {
         hudVolume = v;
@@ -1231,6 +1232,8 @@ partial class NotchWindow : Window
             if (part == "4") goto fourth;
             if (part == "5") { await TestCapture(); goto end; }
             if (part == "10") { await TestAi(); goto end; }
+            if (part == "18") { await TestHands(); goto end; }
+            if (part == "19") { await TestTrue(); goto end; }
             if (part == "17") { await TestNew(); goto end; }
             if (part == "16") { await TestHint(); goto end; }
             if (part == "13") { await TestEdit(); goto end; }

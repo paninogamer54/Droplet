@@ -60,6 +60,7 @@ partial class NotchWindow
         F<ScrollViewer>("PassScroll").ScrollChanged += delegate(object s, ScrollChangedEventArgs e) { var v = (ScrollViewer)s; bool more = v.ScrollableHeight - v.VerticalOffset > 2; if (more != (v.OpacityMask != null)) v.OpacityMask = more ? below : null; };
         F<ScrollViewer>("PassScroll").PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; var v = (ScrollViewer)s; v.ScrollToVerticalOffset(v.VerticalOffset - e.Delta * .5); };
     }
+    const double RowW = 436, Half = (RowW - 8) / 2; // due pulsanti: meta' e meta', da bordo a bordo
     Button PassButton(string text, double width)
     {
         return new Button { Style = (Style)host.FindResource("Soft"), Width = width, Height = 40, Focusable = false, Content = new TextBlock { Text = text, FontSize = 13, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center } };
@@ -81,6 +82,7 @@ partial class NotchWindow
         for (int i = 0; i < passJobs.Count; i++) Lit(passJobs[i], i == passAt, wait && i != passAt);
         passPut.Visibility = passOnlyCopy ? Visibility.Collapsed : Visibility.Visible;
         bool copy = passCopy || passOnlyCopy;
+        passPut.Width = Half; passTake.Width = passOnlyCopy ? RowW : Half;
         // Il primo pulsante e' quello che fa Invio
         var end = F<StackPanel>("PassEnd"); var first = copy ? passTake : passPut;
         if (end.Children[0] != first) { end.Children.Remove(first); end.Children.Insert(0, first); }

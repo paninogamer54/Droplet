@@ -51,19 +51,31 @@ partial class NotchWindow
         }
     }
 
-    async Task<string> Jpg(string path)
+    // Una foto aperta, di qualsiasi formato, gia' dritta e senza trasparenza
+    class Photo
     {
-        var f = await Await(Windows.Storage.StorageFile.GetFileFromPathAsync(path));
-        byte[] px; int w, h; string when = null, maker = null, camera = null;
-        using (var s = await Await(f.OpenReadAsync()))
+        public BitmapSource Img; public string When, Maker, Camera;
+        public byte[] Jpeg(BitmapSource b, int quality)
         {
-            var d = await Await(WI.BitmapDecoder.CreateAsync(s)); w = (int)d.OrientedPixelWidth; h = (int)d.OrientedPixelHeight;
-            var data = await Await(d.GetPixelDataAsync(WI.BitmapPixelFormat.Bgra8, WI.BitmapAlphaMode.Straight, new WI.BitmapTransform(), WI.ExifOrientationMode.RespectExifOrientation, WI.ColorManagementMode.ColorManageToSRgb));
+            // Creati qui e non prima: dopo un await il thread puo' essere un altro
+            var info = new BitmapMetadata("jpg"); if (When != null) info.DateTaken = When; if (Maker != null) info.CameraManufacturer = Maker; if (Camera != null) info.CameraModel = Camera;
+            var enc = new JpegBitmapEncoder { QualityLevel = quality }; enc.Frames.Add(BitmapFrame.Create(b, null, info, null));
+            using (var m = new MemoryStream()) { enc.Save(m); return m.ToArray(); }
+        }
+    }
+    static async Task<Photo> Load(string path)
+    {
+        var f = await Await(Windows.Storage.StorageFile.GetFileFromPathAsync(path)).ConfigureAwait(false);
+        byte[] px; int w, h; string when = null, maker = null, camera = null;
+        using (var s = (await Await(f.OpenReadAsync()).ConfigureAwait(false)))
+        {
+            var d = (await Await(WI.BitmapDecoder.CreateAsync(s)).ConfigureAwait(false)); w = (int)d.OrientedPixelWidth; h = (int)d.OrientedPixelHeight;
+            var data = await Await(d.GetPixelDataAsync(WI.BitmapPixelFormat.Bgra8, WI.BitmapAlphaMode.Straight, new WI.BitmapTransform(), WI.ExifOrientationMode.RespectExifOrientation, WI.ColorManagementMode.ColorManageToSRgb)).ConfigureAwait(false);
             px = data.DetachPixelData();
             // Resta quando e con cosa e' stata scattata, non dove
             try
             {
-                var p = await Await(d.BitmapProperties.GetPropertiesAsync(new[] { "System.Photo.DateTaken", "System.Photo.CameraManufacturer", "System.Photo.CameraModel" }));
+                var p = await Await(d.BitmapProperties.GetPropertiesAsync(new[] { "System.Photo.DateTaken", "System.Photo.CameraManufacturer", "System.Photo.CameraModel" })).ConfigureAwait(false);
                 if (p.ContainsKey("System.Photo.DateTaken")) when = ((DateTimeOffset)p["System.Photo.DateTaken"].Value).LocalDateTime.ToString(System.Globalization.CultureInfo.CurrentCulture);
                 if (p.ContainsKey("System.Photo.CameraManufacturer")) maker = (string)p["System.Photo.CameraManufacturer"].Value;
                 if (p.ContainsKey("System.Photo.CameraModel")) camera = (string)p["System.Photo.CameraModel"].Value;
@@ -73,16 +85,17 @@ partial class NotchWindow
         // Il JPG non ha la trasparenza: sotto ci va il bianco, non il nero
         for (int i = 0; i < px.Length; i += 4) { int a = px[i + 3]; if (a < 255) for (int c = 0; c < 3; c++) px[i + c] = (byte)((px[i + c] * a + 255 * (255 - a) + 127) / 255); }
         var img = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, px, w * 4); img.Freeze();
-        // Creati qui e non prima: dopo un await il thread puo' essere un altro
-        var info = new BitmapMetadata("jpg"); if (when != null) info.DateTaken = when; if (maker != null) info.CameraManufacturer = maker; if (camera != null) info.CameraModel = camera;
-        var enc = new JpegBitmapEncoder { QualityLevel = 92 }; enc.Frames.Add(BitmapFrame.Create(img, null, info, null));
-        using (var m = new MemoryStream())
+        return new Photo { Img = img, When = when, Maker = maker, Camera = camera };
+    }
+
+    async Task<string> Jpg(string path)
+    {
+        var f = await Load(path); var data = f.Jpeg(f.Img, 92); // prima in memoria: su disco non resta mai un file a meta'
         {
-            enc.Save(m); // prima in memoria: su disco non resta mai un file a meta'
             var name = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path), System.IO.Path.GetFileNameWithoutExtension(path)); var to = name + ".jpg";
             for (int i = 2; File.Exists(to); i++) to = name + " (" + i + ").jpg";
             lock (made) made.Add(to);
-            File.WriteAllBytes(to, m.ToArray());
+            File.WriteAllBytes(to, data);
             try { File.SetLastWriteTime(to, File.GetLastWriteTime(path)); } catch { }
             return to;
         }

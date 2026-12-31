@@ -45,7 +45,7 @@ partial class NotchWindow
     async void SeeScreen()
     {
         if (capturing || Recording || countdown > 0 || asking != null) return;
-        bool back = chatting; if (chatting) StopChat(true);
+        bool back = chatting; if (chatting) StopChat(true, true);
         capturing = true; picked = null; captureError = null; Shot_ got = null; string why = null;
         try
         {

@@ -57,6 +57,11 @@ partial class NotchWindow
         foreach (var id in new[] { "openai", "lmstudio" }) { NewTalk(); service = Service.Get(id); model = "finto"; Attach(Shot_.Of(Sample(300, 200))); AskAi("cosa vedi?"); await Until(delegate { return asking == null; }, 6000); Check(id + ": " + talk[0].Answer, talk[0].Answer == "Vedo 1 immagine"); }
         NewTalk(); service = Service.Get("groq"); Attach(Shot_.Of(Sample(300, 200))); AskAi("cosa vedi?"); await Until(delegate { return asking == null; }, 6000); await Task.Delay(600); Shot("v4-cieco", 420); Check("modello che non vede: lo dice, e l'immagine resta per riprovare", talk[0].Failed && talk[0].Answer.StartsWith("Questo modello non vede") && shot != null);
         NewTalk(); Check("nuova conversazione: via anche l'immagine", shot == null); AskAi("ciao"); await Until(delegate { return asking == null; }, 6000); Check("senza immagine tutto come prima", talk[0].Answer == "Solo testo");
+        StopChat(true, true); await Task.Delay(500); Check("chiusa per ritagliare: la conversazione resta", talk.Count == 1); StartChat(); await Task.Delay(500); Check("e si ritrova", Only("ChatScroll"));
+        AskAi("ancora"); await Task.Delay(100); StopChat(true); await Task.Delay(300); Check("chiusa mentre risponde: non si perde", asking != null && talk.Count == 1); await Until(delegate { return asking == null; }, 6000); Check("risposta pronta da leggere", unread && talk.Count == 2);
+        StartChat(); await Task.Delay(500); Check("riaperta si legge", talk.Count == 2 && Only("ChatScroll")); Attach(Shot_.Of(Sample(300, 200))); F<TextBox>("ChatBox").Text = "";
+        StopChat(true); await Task.Delay(60); Check("chiudendo il testo sfuma, non sparisce", F<ScrollViewer>("ChatScroll").IsVisible && F<ScrollViewer>("ChatScroll").Opacity > .5); await Task.Delay(700); Check("letta e chiusa: vuota, anche l'immagine", talk.Count == 0 && shot == null && !unread && !HasActivity);
+        StartChat(); await Task.Delay(700); Shot("v5-riaperta", 420); Check("si riparte da capo", h.X == BarH && F<TextBlock>("ChatGhost").Text == "Chiedi qualcosa" && !F<ScrollViewer>("ChatScroll").IsVisible);
         StopChat(true); await Task.Delay(900); Check("poi tutto fermo", !animating && h.X == 30);
     }
 }

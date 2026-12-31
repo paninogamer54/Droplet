@@ -1,0 +1,69 @@
+// Come si vedono nella chat le azioni: i file trovati o creati, la conferma prima di rinominare e l'annulla.
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+partial class NotchWindow
+{
+    static readonly Brush Quiet_ = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93));
+
+    // Clic: apre. Trascinando si porta dove vuoi
+    UIElement FileRow(string path)
+    {
+        var name = System.IO.Path.GetFileName(path); var g = new Grid { Height = 44 };
+        g.Children.Add(new Image { Source = Native.Thumbnail(path, 64), Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(9, 0, 0, 0) });
+        var s = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(47, 0, 10, 1) }; string when = ""; try { when = " · " + System.IO.File.GetLastWriteTime(path).ToString("d MMM yyyy", new System.Globalization.CultureInfo("it-IT")); } catch { }
+        s.Children.Add(new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        s.Children.Add(new TextBlock { Text = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(path)) + when, FontSize = 11.5, Foreground = Quiet_, TextTrimming = TextTrimming.CharacterEllipsis }); g.Children.Add(s);
+        var card = (Brush)host.FindResource("Card"); var b = new Border { Child = g, CornerRadius = new CornerRadius(12), Background = card, Margin = new Thickness(0, 6, 0, 0), Cursor = Cursors.Hand, ToolTip = path + "\nClic: apri   Trascina: portalo dove vuoi" + (System.IO.File.Exists(path) ? ". È anche nel ripiano" : "") };
+        b.MouseEnter += delegate { b.Background = new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2E)); }; b.MouseLeave += delegate { b.Background = card; };
+        Point down = new Point(); bool armed = false;
+        b.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; down = e.GetPosition(this); armed = true; };
+        b.MouseLeftButtonUp += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; if (!armed) return; armed = false; try { launch(path, ""); } catch { Fail("Non si apre"); } };
+        b.MouseMove += delegate(object o, MouseEventArgs e)
+        {
+            if (!armed || e.LeftButton != MouseButtonState.Pressed || (e.GetPosition(this) - down).Length < 6) return;
+            armed = false; draggingOut = true;
+            try { DragDrop.DoDragDrop(b, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Copy); } catch { } finally { draggingOut = false; }
+            if (chatting && !IsActive) StopChat(false);
+        };
+        return b;
+    }
+
+    UIElement UndoLink(Turn t)
+    {
+        var u = new TextBlock { Text = "Annulla", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Amber), HorizontalAlignment = HorizontalAlignment.Right, Cursor = Cursors.Hand, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 44, 0), ToolTip = "Rimetti tutto com'era" };
+        u.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; if (t.Undo == null) return; var back = t.Undo; t.Undo = null; back(); u.Text = "Annullato"; u.Foreground = Quiet_; u.Cursor = Cursors.Arrow; };
+        return u;
+    }
+
+    Button planYes;
+    void BuildPlan()
+    {
+        var yes = planYes = PassButton("Rinomina", Half); yes.Click += delegate { if (plan != null) plan.Answer.TrySetResult(true); }; Lit(yes, true, false); yes.ToolTip = "Invio";
+        var no = PassButton("No", Half); Lit(no, false, false); no.Margin = new Thickness(8, 0, 0, 0); no.Click += delegate { if (plan != null) plan.Answer.TrySetResult(false); }; no.ToolTip = "Esc";
+        F<StackPanel>("PlanEnd").Children.Add(yes); F<StackPanel>("PlanEnd").Children.Add(no);
+    }
+
+    void ShowPlan(Plan_ p)
+    {
+        plan = p; if (p != null) ((TextBlock)planYes.Content).Text = p.Verb; var rows = F<StackPanel>("PlanRows");
+        if (p != null)
+        {
+            rows.Children.Clear(); int max = p.Moves.Count > 6 ? 5 : 6;
+            for (int i = 0; i < p.Moves.Count && i < max; i++)
+            {
+                var g = new Grid { Height = 25 }; g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) }); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) });
+                var a = new TextBlock { Text = System.IO.Path.GetFileName(p.Moves[i][0]), FontSize = 12.5, Foreground = Quiet_, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+                var m = new TextBlock { Text = "→", FontSize = 12.5, Foreground = Quiet_, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(m, 1);
+                var b = new TextBlock { Text = System.IO.Path.GetFileName(p.Moves[i][1]), FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = System.IO.Path.GetFileName(p.Moves[i][1]) }; Grid.SetColumn(b, 2);
+                g.Children.Add(a); g.Children.Add(m); g.Children.Add(b); rows.Children.Add(g);
+            }
+            if (p.Moves.Count > max) { var all = new List<string>(); foreach (var m in p.Moves) all.Add(System.IO.Path.GetFileName(m[0]) + "  →  " + System.IO.Path.GetFileName(m[1])); rows.Children.Add(new TextBlock { Text = "e altri " + (p.Moves.Count - max) + ": passa qui il mouse per vederli", FontSize = 12, Foreground = new SolidColorBrush(Lagoon), Margin = new Thickness(0, 4, 0, 0), ToolTip = string.Join("\n", all) }); }
+        }
+        RefreshAi(); RefreshCompact(); if (chatting) Retarget();
+    }
+}

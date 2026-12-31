@@ -101,8 +101,8 @@ sealed class FileIndex
         try
         {
             var d = new Data();
-            if (!ever) { if (Roots == null) apps = Programs(); data = d; } // la prima volta i risultati compaiono man mano
-            else if (Roots == null) apps = Programs();
+            if (!ever) { if (Roots == null || AppsToo) apps = Programs(); data = d; } // la prima volta i risultati compaiono man mano
+            else if (Roots == null || AppsToo) apps = Programs();
             var user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             var good = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Downloads.Folder };
@@ -154,6 +154,20 @@ sealed class FileIndex
         finally { Seconds = sw.Elapsed.TotalSeconds; built = DateTime.UtcNow; building = false; if (Updated != null) Updated(); }
     }
 
+    // L'app con quel nome: prima quello esatto, poi chi comincia cosi'
+    public Hit App(string q)
+    {
+        Hit best = null; double top = 0; var w = q.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries); if (w.Length == 0) return null;
+        foreach (var a in apps)
+        {
+            if (a.Path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || a.Path.EndsWith(".html", StringComparison.OrdinalIgnoreCase) || a.Path.EndsWith(".htm", StringComparison.OrdinalIgnoreCase)) continue; // manuali messi nel menu Start
+            var c = a.Name.ToCharArray(); for (int i = 0; i < c.Length; i++) c[i] = Fold[c[i]]; var n = new string(c); double s = n == q ? 100 : n.StartsWith(q) ? 70 : (" " + n).Contains(" " + q) ? 55 : 0;
+            if (s == 0 && Array.TrueForAll(w, delegate(string x) { return (" " + n).Contains(" " + x); })) s = 45; if (s == 0) continue; s -= n.Length * .2; if (s > top) { top = s; best = a; }
+        }
+        if (best != null) best.Score = top; return best;
+    }
+    public bool AppsToo; // per le prove
+
     // Tutte le app installate, comprese quelle dello Store
     static List<Hit> Programs()
     {
@@ -178,6 +192,22 @@ sealed class FileIndex
     }
 
     // ---------- Ricerca ----------
+
+    // Tutti i file di certi tipi e di un periodo, dal piu' recente. Programmi e cartelle di sistema restano fuori
+    public List<Hit> Pick(HashSet<string> ext, DateTime from, DateTime to)
+    {
+        var d = data; var l = new List<Hit>(); var found = new List<KeyValuePair<int, int>>();
+        int a = from <= new DateTime(1980, 1, 1) ? 0 : (int)(from.ToFileTimeUtc() / 600000000 / 60), b = to >= new DateTime(2200, 1, 1) ? int.MaxValue : (int)(to.ToFileTimeUtc() / 600000000 / 60);
+        for (int i = 0, n = d.Count; i < n; i++)
+        {
+            var e = d.All[i]; if ((e.Kind & 1) != 0 || e.Parent < 0 || e.Rank <= -10 || e.Stamp < a || e.Stamp > b) continue;
+            if (ext != null) { int dot = -1; for (int k = e.At + e.Len - 1; k > e.At && k > e.At + e.Len - 7; k--) if (d.Text[k] == '.') { dot = k; break; } if (dot < 0 || !ext.Contains(new string(d.Text, dot, e.At + e.Len - dot))) continue; }
+            found.Add(new KeyValuePair<int, int>(e.Stamp, i));
+        }
+        found.Sort(delegate(KeyValuePair<int, int> x, KeyValuePair<int, int> y) { return y.Key.CompareTo(x.Key); });
+        foreach (var f in found) { if (l.Count >= 60000) break; var e = d.All[f.Value]; var where = d.Path(e.Parent); var name = d.Name(f.Value); l.Add(new Hit { Name = name, Where = where, Path = where + "\\" + name, Cloud = (e.Kind & 2) != 0, Changed = e.Stamp == 0 ? DateTime.MinValue : DateTime.FromFileTimeUtc((long)e.Stamp * 600000000 * 60).ToLocalTime() }); }
+        return l;
+    }
 
     static bool Letter(char c) { return char.IsLetterOrDigit(c); }
 
