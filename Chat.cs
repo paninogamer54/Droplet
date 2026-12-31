@@ -151,7 +151,7 @@ partial class NotchWindow
         if (text.Length == 0 && shot != null) text = JustLook;
         if (text.Length == 0 || asking != null || service == null) return;
         var seen = shot; shot = null;
-        var me = asking = new CancellationTokenSource(); question = text; slowAnswer = false; Patience(me); var w = work = new Work { Ask = text, Small = service.Local }; var kit = prefs.On("ai.strumenti") ? MakeKit(w) : null;
+        var me = asking = new CancellationTokenSource(); question = text; slowAnswer = false; Patience(me); var w = work = new Work { Ask = text, Small = service.Local, Past = talk.Count > 0 ? talk[talk.Count - 1].Question + " " + talk[talk.Count - 1].Answer : "" }; var kit = prefs.On("ai.strumenti") ? MakeKit(w) : null;
         F<TextBox>("ChatBox").Text = ""; RefreshAi(); RefreshCompact();
         var s = service; var m = model; Turn turn; var sent = kit != null ? WithShelf(text) : text;
         try
@@ -167,8 +167,8 @@ partial class NotchWindow
         catch (Exception) { turn = new Turn { Question = text, Answer = "Qualcosa è andato storto, riprova", Shot = seen, Failed = true }; }
         if (asking != me) return;
         asking = null; question = null; work = null; if (plan != null) ShowPlan(null);
-        if (turn != null && !turn.Failed) { turn.Question = text; turn.Sent = sent; if (kit != null) { ShowNamed(w, turn.Answer); turn.Answer = NoCodes(turn.Answer); if (w.Warn != null && w.Show.Count > 0) turn.Answer += "\n\n**" + w.Warn + "**"; } }
-        if (turn != null) { turn.Files = w.Show; turn.Undo = w.Undo; }
+        if (turn != null && !turn.Failed) { turn.Question = text; turn.Sent = sent; if (kit != null) { turn.Answer = ShowNamed(w, turn.Answer); turn.Answer = NoCodes(turn.Answer); if (w.Warn != null && w.Show.Count > 0) turn.Answer += "\n\n**" + w.Warn + "**"; } }
+        if (turn != null) { turn.Files = w.Show; turn.Undo = w.Undo; if (!turn.Failed) { turn.Card = w.Card; if (w.Pick != null) { turn.CardLast = true; if (w.Pick.Length > 0) turn.Answer = w.Pick; } if (turn.Card == null && w.Searches > 0 && w.Made + w.Moved + w.Renamed == 0 && AllPhotos(w.Show)) { var pics = new List<string>(w.Show); turn.Card = delegate { return PhotosCard(pics); }; turn.InCard = true; } } }
         else if (w.Undo != null) turn = new Turn { Question = text, Answer = "Fermata a metà: qualcosa era già stato fatto, si può annullare.", Files = w.Show, Undo = w.Undo };
         if ((turn == null || turn.Failed) && shot == null && seen != null) shot = seen; // cosi' si riprova, magari con un altro modello
         if (turn == null) { if (F<TextBox>("ChatBox").Text.Length == 0 && text != JustLook) F<TextBox>("ChatBox").Text = text; F<TextBox>("ChatBox").CaretIndex = 9999; RefreshAi(); RefreshCompact(); return; }
@@ -176,7 +176,7 @@ partial class NotchWindow
         talk.Add(turn);
         AddTurn(turn);
         // Doveva solo aprire o fotografare qualcosa: e' gia' fatto e si vede, non serve anche una risposta da leggere
-        bool plain_ = w.Opened > 0 && !turn.Failed && w.Show.Count == 0 && w.Undo == null && !chatting; if (plain_) { talk.Clear(); lock (ids) ids.Clear(); }
+        bool plain_ = w.Opened > 0 && !turn.Failed && w.Show.Count == 0 && w.Undo == null && w.Card == null && !chatting; if (plain_) { talk.Clear(); lock (ids) ids.Clear(); }
         unread = !plain_ && (!chatting || passage != null);
         RefreshAi(); RefreshCompact();
         if (chatting) Retarget(); // solo adesso, a risposta completa, la pillola si allunga
@@ -203,9 +203,10 @@ partial class NotchWindow
             top.Children.Add(copy);
             if (t.Undo != null) top.Children.Add(UndoLink(t));
         }
-        g.Children.Add(top);
-        g.Children.Add(t.Failed ? (UIElement)new TextBlock { Text = t.Answer, FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Coral), Margin = new Thickness(6, 0, 6, 4) } : Written.View(t.Answer));
-        if (t.Files != null) foreach (var p in t.Files.GetRange(0, Math.Min(8, t.Files.Count))) g.Children.Add(FileRow(p));
+        g.Children.Add(top); if (t.Card != null && !t.CardLast) g.Children.Add(t.Card());
+        g.Children.Add(t.Failed ? (UIElement)new TextBlock { Text = t.Answer, FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Coral), Margin = new Thickness(6, 0, 6, 4) } : Reply(t));
+        if (t.Card != null && t.CardLast) g.Children.Add(t.Card()); // le scelte stanno sotto la domanda
+        if (t.Files != null && !t.InCard) foreach (var p in t.Files.GetRange(0, Math.Min(8, t.Files.Count))) g.Children.Add(FileRow(p));
         log.Children.Add(g);
         if (shown.Contains(F<ScrollViewer>("ChatScroll"))) Arrive(g, 180, 0); // la prima entra gia' insieme alla pillola che si allunga
         log.UpdateLayout();

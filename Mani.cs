@@ -20,6 +20,10 @@ partial class NotchWindow
         s.Children.Add(new TextBlock { Text = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(path)) + when, FontSize = 11.5, Foreground = Quiet_, TextTrimming = TextTrimming.CharacterEllipsis }); g.Children.Add(s);
         var card = (Brush)host.FindResource("Card"); var b = new Border { Child = g, CornerRadius = new CornerRadius(12), Background = card, Margin = new Thickness(0, 6, 0, 0), Cursor = Cursors.Hand, ToolTip = path + "\nClic: apri   Trascina: portalo dove vuoi" + (System.IO.File.Exists(path) ? ". È anche nel ripiano" : "") };
         b.MouseEnter += delegate { b.Background = new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2E)); }; b.MouseLeave += delegate { b.Background = card; };
+        Takeable(b, path); return b;
+    }
+    void Takeable(Border b, string path)
+    {
         Point down = new Point(); bool armed = false;
         b.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; down = e.GetPosition(this); armed = true; };
         b.MouseLeftButtonUp += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; if (!armed) return; armed = false; try { launch(path, ""); } catch { Fail("Non si apre"); } };
@@ -30,7 +34,6 @@ partial class NotchWindow
             try { DragDrop.DoDragDrop(b, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Copy); } catch { } finally { draggingOut = false; }
             if (chatting && !IsActive) StopChat(false);
         };
-        return b;
     }
 
     UIElement UndoLink(Turn t)

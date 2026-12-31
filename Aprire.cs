@@ -39,7 +39,7 @@ partial class NotchWindow
         if (path != null) return OpenFile(w, path);
         // "...e poi aprila": e' la cartella appena fatta
         if (w.Born != null && Directory.Exists(w.Born) && (Plain(what).Contains(Plain(System.IO.Path.GetFileName(w.Born))) || Regex.IsMatch(Plain(what), @"^(la )?(nuova )?cartella$") || Regex.IsMatch(w.Ask ?? "", @"\bapri(la| la cartella)\W*$", RegexOptions.IgnoreCase))) return OpenFile(w, w.Born);
-        var q = Regex.Replace(Plain(what), @"^(l'|lo |la |il )?(app|applicazione|programma|sito|sito di|file)\s+(di\s+)?", "").Trim(); bool any = kind.Length == 0 || kind == "qualsiasi";
+        var q = Regex.Replace(Plain(what), @"^(l'|lo |la |il )?(app|applicazione|programma|sito|sito di|file)\s+(di\s+)?", "").Trim(); q = Regex.Replace(q, @"^(l'|lo |la |il |i |gli |le |un |uno |una |mio |mia )+", "").Trim(); bool any = kind.Length == 0 || kind == "qualsiasi";
         if (kind != "file" && kind != "sito") { var k = Known_(q); if (k != null) return Go_(w, k.StartsWith("ms-") ? k : "explorer.exe", k.StartsWith("ms-") ? "" : k.StartsWith("shell:") ? k : "\"" + k + "\"", "la cartella " + what); }
         for (int i = 0; i < 100 && !index.Ready; i++) { if (i == 0) index.Refresh(20); stop.ThrowIfCancellationRequested(); Thread.Sleep(100); }
         Hit maybe = null; // somiglia soltanto: prima si guarda tra cartelle e file
@@ -62,7 +62,7 @@ partial class NotchWindow
     // Lei annuncia o esita, ma la richiesta e' semplice e chiara: la fa Droplet. null = non e' questo il caso
     string Instead(Work w, string answer)
     {
-        if (w.Opened + w.Commands + w.Made + w.Moved + w.Show.Count > 0) return null; var ask = (w.Ask ?? "").Trim().TrimEnd('.', '!', '?');
+        if (w.Opened + w.Commands + w.Made + w.Moved + w.Show.Count > 0 || w.Card != null) return null; var ask = (w.Ask ?? "").Trim().TrimEnd('.', '!', '?');
         try
         {
             var m = Regex.Match(ask, @"^(?:per favore\s+|puoi\s+|mi\s+)*(?:apri|aprimi|aprire|avvia|lancia|vai su|vai in)\s+(.{2,60})$", RegexOptions.IgnoreCase);
@@ -71,11 +71,17 @@ partial class NotchWindow
                 found = null; OpenThing(w, Regex.Replace(m.Groups[1].Value, @"^(?:il |lo |la |i |l')?(?:file|documento|pdf)\s+(?:del|dello|della|dei|di|dell')?\s*", "", RegexOptions.IgnoreCase), "", CancellationToken.None);
                 if (w.Opened == 0 && found != null) OpenFile(w, found); return w.Opened > 0 ? "Aperto." : null;
             }
-            // Cose che cambiano ogni giorno: dire "non lo so" e basta non serve a nessuno
-            if (Regex.IsMatch(ask, @"\b(che tempo|meteo|previsioni|notizie|quanto costa|prezz[oi]|orari[oi]?|chi ha vinto|risultat[oi] d)", RegexOptions.IgnoreCase) && !Regex.IsMatch(ask, @"\b(file|ripiano|fattur|scriv|traduc)", RegexOptions.IgnoreCase) && Regex.IsMatch(answer, @"\bnon\b|cerca|ricerca", RegexOptions.IgnoreCase))
-            { Web(w, ask, "google"); return "È una cosa che cambia ogni giorno: ti ho aperto la ricerca."; }
+            if (OnWeb(ask)) { var s = Regex.Match(ask, @"^\W*(?:mi\s+)?(?:puoi\s+)?cerc\w*\s+(?:su\s+|con\s+)?(?:google|internet|youtube|maps|online|sul web|in rete)?\s*(.{2,})$", RegexOptions.IgnoreCase); if (s.Success) { Web(w, Regex.Replace(s.Groups[1].Value, @"\s+su (google|youtube|internet|maps)$", "", RegexOptions.IgnoreCase), Regex.IsMatch(ask, "youtube", RegexOptions.IgnoreCase) ? "youtube" : Regex.IsMatch(ask, @"\bmaps\b", RegexOptions.IgnoreCase) ? "maps" : "google"); return "Ti ho aperto la ricerca."; } }
+            // Il meteo lo si prende da soli, se la citta' c'e' o e' gia' nota
+            if (Regex.IsMatch(ask, @"\b(che tempo|meteo|previsioni del tempo|piove|piover[aà]|nevica|ombrello)", RegexOptions.IgnoreCase) && !Regex.IsMatch(ask, @"\b(file|scriv|traduc)", RegexOptions.IgnoreCase))
+            {
+                var c = Regex.Match(ask, @"\b(?:a|ad|in|di|per)\s+(\p{Lu}[\p{L}'’]+(?:\s+\p{Lu}[\p{L}'’]+)*)"); var city = c.Success ? c.Groups[1].Value : prefs["meteo.citta"] ?? "";
+                if (city.Length > 0) { Weather(w, city, "", CancellationToken.None).Wait(); if (w.Card != null) return "Ecco il meteo."; }
+                return null;
+            }
+            return DrawInstead(w, ask);
         }
-        catch (AiError) { }
+        catch (AiError) { } catch (AggregateException) { }
         return null;
     }
 
@@ -89,9 +95,21 @@ partial class NotchWindow
         Dispatcher.Invoke(new Action(delegate { launch(file, args); })); w.Opened++; return new Esito { Text = "Aperto: " + name + "." };
     }
 
+    // "Cerca il prezzo di un Rolex" e' una ricerca sul web, "cerca la bolletta" no
+    static bool OnWeb(string ask)
+    {
+        ask = ask ?? ""; if (Regex.IsMatch(ask, @"\b(google|youtube|internet|online|web|browser|maps)\b", RegexOptions.IgnoreCase)) return true;
+        return Regex.IsMatch(ask, @"^\W*(mi\s+)?(puoi\s+)?cerc\w*", RegexOptions.IgnoreCase) && !Regex.IsMatch(ask, @"\b(file|document\w*|foto\w*|immagin\w*|pdf|cartell\w*|bollett\w*|fattur\w*|scontrin\w*|contratt\w*|ricevut\w*|manual\w*|certificat\w*|curriculum|relazion\w*|tesi|present\w*|video|download|scaricat\w*|mi[oaei]|miei|avevo|ho|pc|computer)\b", RegexOptions.IgnoreCase);
+    }
+
+    // "Vuoi che lo cerchi?" "Si'": vale quello che ci si era appena detti
+    static bool Yes_(Work w) { return Regex.IsMatch(Plain(w.Ask ?? "").Trim(), @"^(si|ok|okay|va bene|certo|dai|fallo|perfetto|esatto)\b"); }
+
     Esito Web(Work w, string text, string where)
     {
-        if (text.Length == 0) throw new AiError("Cosa devo cercare?"); if (text.Length > 200) text = text.Substring(0, 200); bool mine = false; foreach (var x in Regex.Split(Plain(text), @"\W+")) if (x.Length > 2 && Mentions(w.Ask, x.Substring(0, Math.Min(x.Length, 5)))) mine = true; if (!mine) throw new AiError("L'utente non ha chiesto di cercare questo");
+        // Una domanda vuole una risposta, non una pagina di risultati
+        if (!Regex.IsMatch(w.Ask ?? "", @"\b(cerc\w*|apri\w*|vai (su|a|in)|google|youtube|maps|mappa|browser|internet|web|online|video|immagini)\b", RegexOptions.IgnoreCase) && !Yes_(w)) throw new AiError("L'utente ha fatto una domanda e vuole una risposta, non il browser. Rispondi tu adesso con quello che sai, dicendo se potrebbe non essere aggiornato");
+        if (text.Length == 0) throw new AiError("Cosa devo cercare?"); if (text.Length > 200) text = text.Substring(0, 200); bool mine = false; foreach (var x in Regex.Split(Plain(text), @"\W+")) if (x.Length > 2 && Mentions(w.Ask + (Yes_(w) ? " " + w.Past : ""), x.Substring(0, Math.Min(x.Length, 5)))) mine = true; if (!mine) throw new AiError("L'utente non ha chiesto di cercare questo");
         var q = Uri.EscapeDataString(text); return Go_(w, where == "youtube" ? "https://www.youtube.com/results?search_query=" + q : where == "maps" ? "https://www.google.com/maps/search/" + q : where == "immagini" ? "https://www.google.com/search?udm=2&q=" + q : "https://www.google.com/search?q=" + q, "", "la ricerca \"" + text + "\"" + (where.Length > 0 && where != "google" ? " su " + where : ""));
     }
 

@@ -54,16 +54,20 @@ partial class NotchWindow
 
     string found; // il migliore dell'ultima ricerca
     // Ha trovato e nominato un file ma si e' dimenticata di mostrarlo: lo si mostra lo stesso
-    void ShowNamed(Work w, string answer)
+    string ShowNamed(Work w, string answer)
     {
-        if (w.Searches == 0 || w.Show.Count > 0) return; var l = new List<string>();
+        if (w.Searches == 0 || w.Show.Count > 0) return answer;
+        // Ha i risultati davanti e chiede ancora dettagli: intanto si mostra il piu' probabile
+        if (found != null && File.Exists(found) && Regex.IsMatch(w.Ask ?? "", @"^\W*(mi\s+)?(puoi\s+)?(trov|cerc|dov)", RegexOptions.IgnoreCase) && Regex.IsMatch(answer, @"\?|dettagl|specific|ho bisogno|avrei bisogno|dovrei sapere", RegexOptions.IgnoreCase)) { w.Show.Add(found); AddVisitor(found); return "Il più probabile è questo. Se non è lui, dammi un dettaglio in più."; }
+        var l = new List<string>();
         lock (ids) foreach (var k in ids) if (File.Exists(k.Value) && (answer.IndexOf(System.IO.Path.GetFileName(k.Value), StringComparison.OrdinalIgnoreCase) >= 0 || Regex.IsMatch(answer, @"(?<![\w.#])" + k.Key + @"(?!\w)"))) l.Add(k.Value);
-        if (l.Count == 0 && found != null && File.Exists(found) && Regex.IsMatch(answer, @"\btrovat|\becco", RegexOptions.IgnoreCase) && !Regex.IsMatch(answer, @"\bnon\b", RegexOptions.IgnoreCase)) l.Add(found);
+        if (l.Count == 0 && found != null && File.Exists(found) && Regex.IsMatch(answer, @"\btrovat|\becco|\bmostr", RegexOptions.IgnoreCase) && !Regex.IsMatch(answer, @"\bnon\b", RegexOptions.IgnoreCase)) l.Add(found);
         foreach (var p in l.GetRange(0, Math.Min(4, l.Count))) { w.Show.Add(p); AddVisitor(p); }
+        return answer;
     }
 
     // Il nome di uno strumento e' roba interna: se scappa, si dice cosa fa oppure si toglie
-    static readonly string[][] Plainly = { new[] { "cerca_file", "cercare un file" }, new[] { "mostra_file", "mostrarti il file" }, new[] { "leggi_file", "leggere i file" }, new[] { "unisci_pdf", "unire i file in un PDF" }, new[] { "crea_pdf", "creare un PDF" }, new[] { "crea_tabella", "creare una tabella" }, new[] { "alleggerisci", "alleggerire le foto" }, new[] { "rinomina", "rinominare i file" }, new[] { "ripiano", "guardare nel ripiano" }, new[] { "comando", "gestire timer, musica e volume" }, new[] { "cerca_web", "cercare sul web" }, new[] { "crea_cartella", "creare una cartella" }, new[] { "crea_testo", "creare un file di testo" }, new[] { "sposta", "spostare i file" }, new[] { "copia", "copiare i file" }, new[] { "apri", "aprire" }, new[] { "schermo", "catturare lo schermo" } };
+    static readonly string[][] Plainly = { new[] { "cerca_file", "cercare un file" }, new[] { "mostra_file", "mostrarti il file" }, new[] { "leggi_file", "leggere i file" }, new[] { "unisci_pdf", "unire i file in un PDF" }, new[] { "crea_pdf", "creare un PDF" }, new[] { "crea_tabella", "creare una tabella" }, new[] { "alleggerisci", "alleggerire le foto" }, new[] { "rinomina", "rinominare i file" }, new[] { "ripiano", "guardare nel ripiano" }, new[] { "comando", "gestire timer, musica e volume" }, new[] { "cerca_web", "cercare sul web" }, new[] { "crea_cartella", "creare una cartella" }, new[] { "crea_testo", "creare un file di testo" }, new[] { "sposta", "spostare i file" }, new[] { "copia", "copiare i file" }, new[] { "apri", "aprire" }, new[] { "meteo", "guardare il meteo" }, new[] { "schermo", "catturare lo schermo" }, new[] { "ora_in", "guardare che ore sono" }, new[] { "quanto_manca", "contare i giorni" }, new[] { "spazio_disco", "guardare lo spazio sul disco" }, new[] { "converti", "convertire" }, new[] { "calcola", "fare il conto" }, new[] { "grafico", "disegnare un grafico" }, new[] { "scelta", "farti scegliere" }, new[] { "parola", "spiegare la parola" }, new[] { "qr", "disegnare un QR" } };
     static string NoTools(string t)
     {
         t = Regex.Replace(t, @"\b(?:lo strumento|la funzione) (?:di|per la) (?=(?:ricerca|lettura|creazione|unione|rinomina)\b)", "la ", RegexOptions.IgnoreCase);
@@ -95,7 +99,7 @@ partial class NotchWindow
     }
 
     // Cio' che ha prodotto la richiesta in corso, da mostrare sotto la risposta
-    class Work { public List<string> Show = new List<string>(); public Action Undo; public string Doing, Ask, Born; public bool Small, Refused; public int Renamed, Commands, Searches, Opened, Made, Moved, Read; public string Warn; }
+    class Work { public List<string> Show = new List<string>(); public Action Undo; public Func<UIElement> Card; public string Doing, Ask, Born, Past; public string Pick; public bool Small, Refused; public int Renamed, Commands, Searches, Opened, Made, Moved, Read; public string Warn; }
     Work work;
 
     Kit MakeKit(Work w)
@@ -103,7 +107,7 @@ partial class NotchWindow
         var k = new Kit(); var one = new string[0];
         k.Tools.Add(Tool("cerca_file", "Cerca un file su questo PC quando l'utente lo descrive e non sa dove sia. Guarda i nomi e, per PDF, documenti e foto, anche il testo scritto dentro. Metti molte alternative e sinonimi: basta che ne corrisponda una. Se non trova nulla riprova con parole o date più larghe.", one,
             "nome", List_("Parole che potrebbero stare nel nome del file o della cartella, in alternativa tra loro"), "contiene", List_("Parole che potrebbero essere scritte dentro il file, in alternativa tra loro"), "tipo", O("type", "string", "enum", Kinds, "description", "Tipo di file"), "dal", Str_("Data più vecchia, AAAA-MM-GG"), "al", Str_("Data più recente, AAAA-MM-GG")));
-        k.Tools.Add(Tool("mostra_file", "Mostra all'utente i file giusti: compaiono sotto la risposta e nel ripiano, pronti da aprire o trascinare. Usalo sempre dopo aver trovato quello che cercava, con i più probabili (al massimo 4).", new[] { "file" }, "file", List_("Codici dei file")));
+        k.Tools.Add(Tool("mostra_file", "Mostra all'utente i file giusti: compaiono sotto la risposta e nel ripiano, pronti da aprire o trascinare. Usalo sempre dopo aver trovato quello che cercava, con i più probabili (al massimo 4; se sono foto fino a 12).", new[] { "file" }, "file", List_("Codici dei file")));
         k.Tools.Add(Tool("ripiano", "Elenca i file che l'utente ha messo nel ripiano. Usalo quando dice 'questi file', 'queste foto', 'quello che c'è nel ripiano'.", one));
         k.Tools.Add(Tool("leggi_file", "Legge il contenuto di file: testo dei documenti, pagine scansionate e foto. Al massimo 12 per volta.", new[] { "file" }, "file", List_("Codici dei file")));
         k.Tools.Add(Tool("rinomina", "Dà nomi nuovi a file o cartelle. I nomi li scegli tu, in base alla richiesta e al contenuto. L'utente li vede e conferma prima che cambi qualcosa, quindi non chiedergli nulla prima.", new[] { "cambi" }, "cambi", O("type", "array", "items", O("type", "object", "properties", O("file", Str_("Codice del file"), "nome", Str_("Nome nuovo, senza estensione")), "required", new[] { "file", "nome" }))));
@@ -116,13 +120,25 @@ partial class NotchWindow
         k.Tools.Add(Tool("crea_pdf", "Crea un PDF ordinato con un testo scritto da te: riassunti, relazioni, elenchi.", new[] { "nome", "testo" }, "nome", Str_("Nome del PDF"), "testo", Str_("Testo completo in Markdown: # titoli, elenchi, **grassetto**, tabelle con |"), "foto", List_("Codici di foto da aggiungere in fondo, facoltativo")));
         k.Tools.Add(Tool("crea_tabella", "Crea una tabella Excel (.xlsx). I numeri vanno scritti come numeri, senza simbolo di valuta.", new[] { "nome", "colonne", "righe" }, "nome", Str_("Nome del file"), "colonne", List_("Intestazioni"), "righe", O("type", "array", "items", O("type", "array", "items", O("type", new[] { "string", "number", "null" })), "description", "Righe: una lista di valori per ognuna")));
         k.Tools.Add(Tool("apri", "Apre subito un'app, una cartella, un file, un sito o una pagina delle impostazioni di Windows.", new[] { "cosa" }, "cosa", Str_("Nome come l'ha detto l'utente, per esempio spotify, download, youtube, bluetooth, oppure il codice di un file"), "tipo", O("type", "string", "enum", new[] { "qualsiasi", "app", "cartella", "file", "sito" }, "description", "Solo se l'utente lo dice")));
-        k.Tools.Add(Tool("cerca_web", "Apre nel browser una ricerca su Google, YouTube, Maps o Immagini. Tu non vedi i risultati.", new[] { "testo" }, "testo", Str_("Cosa cercare"), "dove", O("type", "string", "enum", new[] { "google", "youtube", "maps", "immagini" })));
+        k.Tools.Add(Tool("cerca_web", "Apre nel browser una ricerca su Google, YouTube, Maps o Immagini. Solo se l'utente chiede di cercare o aprire: per le normali domande rispondi tu. Tu non vedi i risultati.", new[] { "testo" }, "testo", Str_("Cosa cercare"), "dove", O("type", "string", "enum", new[] { "google", "youtube", "maps", "immagini" })));
+        k.Tools.Add(Tool("meteo", "Meteo vero di una città: adesso, un giorno o la settimana. All'utente compare una scheda disegnata.", one, "citta", Str_("Nome della città, solo se l'utente l'ha detta. Altrimenti lascia vuoto: si usa l'ultima"), "quando", O("type", "string", "enum", new[] { "adesso", "domani", "dopodomani", "settimana" })));
         k.Tools.Add(Tool("schermo", "Fotografa o registra lo schermo, oppure prende un colore.", new[] { "azione" }, "azione", O("type", "string", "enum", new[] { "screenshot", "screenshot_finestra", "screenshot_area", "registra_schermo", "ferma_registrazione", "colore" }, "description", "screenshot è tutto lo schermo; con area sceglie l'utente")));
-        k.Tools.Add(Tool("comando", "Timer, musica, volume, microfono e blocco del PC.", new[] { "azione" }, "azione", O("type", "string", "enum", new[] { "timer", "ferma_timer", "pausa_musica", "riprendi_musica", "brano_successivo", "microfono_muto", "microfono_attivo", "volume", "alza_volume", "abbassa_volume", "blocca_pc" }), "minuti", Num_("Durata, solo per il timer"), "valore", Num_("Volume da 0 a 100, solo per volume")));
+        k.Tools.Add(Tool("comando", "Timer, musica, volume, microfono e blocco del PC.", new[] { "azione" }, "azione", O("type", "string", "enum", new[] { "timer", "ferma_timer", "pausa_musica", "riprendi_musica", "brano_successivo", "microfono_muto", "microfono_attivo", "volume", "alza_volume", "abbassa_volume", "blocca_pc" }), "minuti", Num_("Durata, solo per il timer"), "nome", Str_("A cosa serve il timer, solo se l'utente l'ha detto"), "valore", Num_("Volume da 0 a 100, solo per volume")));
+        CardTools(k);
         k.False = delegate(string t)
         {
             var did_ = Instead(w, t); if (did_ != null) return "!" + did_;
-            if (w.Searches == 0 && w.Show.Count == 0 && Regex.IsMatch(t, @"\?|cerca_file|ho bisogno|mi serv|specific", RegexOptions.IgnoreCase) && Regex.IsMatch(w.Ask ?? "", @"^\W*(mi\s+)?(puoi\s+)?(trov|cerc|dov'?\s*(è|e'|sono|ho))", RegexOptions.IgnoreCase)) return "ancora cercato. L'ho fatto io con le sue parole: " + Myself(w) + "\nSe tra questi c'è quello giusto chiama mostra_file e dillo in una frase, senza fare domande";
+            // Richiesta a piu' passi lasciata a meta': i file devono essere davvero finiti nella cartella
+            if (w.Moved == 0 && !w.Refused && Regex.IsMatch(w.Ask ?? "", @"\bcartella\b", RegexOptions.IgnoreCase) && Regex.IsMatch(w.Ask ?? "", @"\b(mett\w*|spost\w*|copi\w*|infil\w*)\b", RegexOptions.IgnoreCase) && !Regex.IsMatch(t, @"\bripiano è vuoto|trascin", RegexOptions.IgnoreCase))
+            {
+                var seen_ = w.Searches == 0 && w.Show.Count == 0 && Regex.IsMatch(w.Ask, @"^\W*(mi\s+)?(puoi\s+)?(trov|cerc|prendi (la|il|lo|l'|i|le|gli)\b)", RegexOptions.IgnoreCase) ? " Il file l'ho cercato io: " + Myself(w) : "";
+                return "ancora finito: i file non sono ancora in quella cartella. Non fare domande e non leggere i file. " + (w.Born != null ? "La cartella c'è già: " + IdOf(w.Born) + "." : "Usa crea_cartella con il nome che ti ha detto.") + " Poi sposta (o copia) con i codici dei file" + (found != null && w.Searches > 0 ? ", probabilmente " + IdOf(found) : "") + ", e completa il resto." + seen_;
+            }
+            if (w.Opened > 0 || w.Card != null) return null; // l'ha fatto e si vede
+            var card_ = Undrawn(w.Ask, t); if (card_ != null) return card_; if (t.IndexOf("```", StringComparison.Ordinal) >= 0) return null; // dentro un codice "rinominato" e' solo un messaggio del programma
+            // Una domanda vuole una risposta, anche approssimata: rimandare a una ricerca non lo e'
+            if (w.Searches == 0 && w.Show.Count == 0 && !OnWeb(w.Ask) && t.Length < 500 && Regex.IsMatch(w.Ask ?? "", @"^\W*(quant\w+|chi|cosa|che|quale|quali|quando|dove si trova|perch|come mai)\b", RegexOptions.IgnoreCase) && Regex.IsMatch(t, @"\b(fare una ricerca|consiglio di (cercare|consultare|verificare)|cercare (online|su google|sul web)|che (lo |la )?cerchi)\b", RegexOptions.IgnoreCase)) return "ancora risposto. Dai adesso la risposta che conosci, anche approssimata: una cifra, una fascia o un nome, e in poche parole di' che potrebbe non essere aggiornata. Non rimandare a una ricerca e non parlare di questo controllo";
+            if (w.Searches == 0 && w.Show.Count == 0 && !OnWeb(w.Ask) && Regex.IsMatch(t, @"\?|cerca_file|ho bisogno|mi serv|specific|dovrei|potrei|sapere", RegexOptions.IgnoreCase) && Regex.IsMatch(w.Ask ?? "", @"^\W*(mi\s+)?(puoi\s+)?(trov|cerc|dov'?\s*(è|e'|sono|ho))", RegexOptions.IgnoreCase)) return "ancora cercato. L'ho fatto io con le sue parole: " + Myself(w) + "\nSe tra questi c'è quello giusto chiama mostra_file e dillo in una frase, senza fare domande";
             if (w.Warn != null && w.Show.Count == 0) return "creato nessun file";
             if (w.Refused || Regex.IsMatch(t, @"\bnon\b", RegexOptions.IgnoreCase)) return null;
             if (w.Renamed == 0 && Regex.IsMatch(t, @"\brinominat[oiae]\b", RegexOptions.IgnoreCase)) return "rinominato nessun file";
@@ -152,11 +168,12 @@ partial class NotchWindow
                     case "unisci_pdf": return await Join(w, Files_(a, "file"), Text_(a, "nome"), stop);
                     case "crea_pdf": return await Write(w, a, stop);
                     case "crea_tabella": return Table(w, a);
-                    case "comando": w.Commands++; return (Esito)Dispatcher.Invoke(new Func<Esito>(delegate { return Command(Text_(a, "azione"), Num(a, "minuti"), Num(a, "valore")); }));
+                    case "comando": var cmd = (Esito)Dispatcher.Invoke(new Func<Esito>(delegate { return Command(Text_(a, "azione"), Num(a, "minuti"), Num(a, "valore")); })); w.Commands++; if (Text_(a, "azione") == "timer") { Timed(w, Text_(a, "nome")); cmd.Text += Seen__; } return cmd;
                     case "apri": return await Task.Run(delegate { return OpenThing(w, Text_(a, "cosa"), Text_(a, "tipo"), stop); });
                     case "cerca_web": return Web(w, Text_(a, "testo"), Text_(a, "dove"));
+                    case "meteo": return await Weather(w, Text_(a, "citta"), Text_(a, "quando"), stop);
                     case "schermo": return await Screen(w, Text_(a, "azione"));
-                    default: return new Esito { Text = "Strumento inesistente: " + name, Bad = true };
+                    default: return await RunCard(w, name, a, stop) ?? new Esito { Text = "Strumento inesistente: " + name, Bad = true };
                 }
             }
             catch (OperationCanceledException) { throw; }
@@ -178,7 +195,7 @@ partial class NotchWindow
     string Myself(Work w)
     {
         w.Searches++; Say(w, "Cerco tra i tuoi file…"); var a = O(); var words = new List<object>();
-        foreach (var x in Regex.Split(Plain(w.Ask), @"[^\w]+"))
+        foreach (var x in Regex.Split(Plain(Regex.Replace(w.Ask, @"(\s+e|,|\s+poi)\s+(poi\s+)?(mett|spost|copi|crea|rinomin|apri|infil|fa).*$", "", RegexOptions.IgnoreCase)), @"[^\w]+"))
         {
             int m = Array.IndexOf(Months, x);
             if (m >= 0) { var now = DateTime.Today; var d = new DateTime(m + 1 > now.Month ? now.Year - 1 : now.Year, m + 1, 1); a["dal"] = d.ToString("yyyy-MM-dd"); a["al"] = d.AddMonths(1).AddDays(-1).ToString("yyyy-MM-dd"); }

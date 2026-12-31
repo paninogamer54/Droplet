@@ -812,6 +812,7 @@ partial class NotchWindow : Window
         light.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(tint, TimeSpan.FromMilliseconds(other ? 300 : 0)));
         glow.Visibility = cover != null ? Visibility.Visible : Visibility.Collapsed;
         F<Onda>("CBars").Tint = tint;
+        F<Luce>("Light").Show(any ? cover : null, playing, open);
         UpdateProgress();
         UpdateSecondTimer();
         RefreshCompact();
@@ -966,7 +967,7 @@ partial class NotchWindow : Window
     int ticks;
     float hudVolume;
     DateTime hudUntil;
-    readonly DispatcherTimer hudTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+    readonly DispatcherTimer hudTimer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(150) };
     bool HudOn { get { return DateTime.Now < hudUntil; } }
     bool MuteAlert { get { return micMuted; } }
 
@@ -1087,7 +1088,7 @@ partial class NotchWindow : Window
 
     // ---------- Timer ----------
 
-    bool timerActive, timerPaused, timerDone;
+    int timerTurn; bool timerActive, timerPaused, timerDone;
     DateTime timerEnd;
     TimeSpan timerLeft, timerTotal;
 
@@ -1102,7 +1103,7 @@ partial class NotchWindow : Window
 
     void StartTimer(TimeSpan t)
     {
-        timerTotal = t; timerEnd = DateTime.Now + t; timerActive = true; timerPaused = timerDone = false;
+        timerTurn++; timerTotal = t; timerEnd = DateTime.Now + t; timerActive = true; timerPaused = timerDone = false;
         UpdateSecondTimer(); RefreshTimer();
     }
     void StopTimer() { timerActive = timerPaused = timerDone = false; UpdateSecondTimer(); RefreshTimer(); }
@@ -1233,6 +1234,9 @@ partial class NotchWindow : Window
             if (part == "5") { await TestCapture(); goto end; }
             if (part == "10") { await TestAi(); goto end; }
             if (part == "18") { await TestHands(); goto end; }
+            if (part == "20") { await TestSky(); goto end; }
+            if (part == "21") { await TestCards(); goto end; }
+            if (part == "22") { await TestLight(); goto end; }
             if (part == "19") { await TestTrue(); goto end; }
             if (part == "17") { await TestNew(); goto end; }
             if (part == "16") { await TestHint(); goto end; }
@@ -1295,7 +1299,7 @@ partial class NotchWindow : Window
             StopTimer(); holdUntil = DateTime.MinValue; await Task.Delay(700);
             playing = false; title = null; cover = null; files.Clear(); RefreshMusic(); RefreshShelf();
             ShowHud(.62f); await Task.Delay(700); Shot("a-volume-chiuso"); Check("indicatore del volume visibile", HudOn);
-            await Task.Delay(900); Check("indicatore del volume sparisce", !HudOn && F<Grid>("CHud").Visibility == Visibility.Collapsed);
+            await Task.Delay(900); var over_ = (DateTime.Now - hudUntil).TotalMilliseconds; var seen_ = F<Grid>("CHud").Visibility; for (int i = 0; i < 40 && F<Grid>("CHud").Visibility != Visibility.Collapsed; i++) await Task.Delay(50); log.AppendLine("volume: scaduto da " + Math.Round(over_) + " ms era " + seen_ + ", sparito dopo " + Math.Round((DateTime.Now - hudUntil).TotalMilliseconds) + " ms, orologio " + hudTimer.IsEnabled); Check("indicatore del volume sparisce", !HudOn && F<Grid>("CHud").Visibility == Visibility.Collapsed);
             micInUse = micMuted = true; RefreshCompact(); await Task.Delay(700); Shot("b-sei-muto");
             // Audio reale: si legge e si riscrive lo stesso valore, per non cambiare nulla
             float vol = Audio.GetVolume(); bool? outMute = Audio.GetMute(Audio.Output), inMute = Audio.GetMute(Audio.Input);

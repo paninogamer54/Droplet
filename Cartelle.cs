@@ -34,6 +34,17 @@ partial class NotchWindow
         return Shown(w, new List<string> { to }, "Creata la cartella " + IdOf(to) + " " + name + " in " + Path.GetFileName(parent) + ". Se la richiesta non è finita, continua con il passo successivo.");
     }
 
+    // Ha invertito i passi: vuole mettere i file in una cartella che hai nominato ma che non c'e' ancora. La si crea dove hai detto
+    string DirOrNew(Work w, string what)
+    {
+        try { return Dir_(what); }
+        catch (AiError)
+        {
+            var name = Path.GetFileName(what.Replace('/', '\\').TrimEnd('\\')); if (name.Length < 2 || Regex.IsMatch(name, @"^f\d+$") || !Plain(w.Ask ?? "").Contains(Plain(name))) throw;
+            var where = "desktop"; foreach (var k in new[] { "documenti", "download", "immagini", "video", "musica", "desktop" }) if (Mentions(w.Ask, k) && !Plain(name).Contains(k)) where = k; MakeDir(w, name, where); return w.Born;
+        }
+    }
+
     // Hai chiesto una cartella apposta e lei punta a quella che la contiene: i file vanno in quella nuova, e se l'ha saltata la si crea
     string Aimed(Work w, string dir)
     {
@@ -46,7 +57,7 @@ partial class NotchWindow
 
     async Task<Esito> Carry(Work w, Args a, bool copy, CancellationToken stop)
     {
-        var l = Files_(a, "file"); var dir = Aimed(w, Dir_(Text_(a, "cartella"))); l.RemoveAll(delegate(string p) { return Path.GetDirectoryName(p).Equals(dir, StringComparison.OrdinalIgnoreCase); }); if (l.Count == 0) return new Esito { Text = "Sono già in quella cartella." };
+        var l = Files_(a, "file"); var dir = Aimed(w, DirOrNew(w, Text_(a, "cartella"))); l.RemoveAll(delegate(string p) { return Path.GetDirectoryName(p).Equals(dir, StringComparison.OrdinalIgnoreCase); }); if (l.Count == 0) return new Esito { Text = "Sono già in quella cartella." };
         foreach (var p in l) if (Directory.Exists(p) && (dir + "\\").StartsWith(p + "\\", StringComparison.OrdinalIgnoreCase)) throw new AiError("Una cartella non può entrare in sé stessa");
         var moves = l.ConvertAll(delegate(string p) { return new[] { p, "" }; }); var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var m in moves) { var ext = Directory.Exists(m[0]) ? "" : Path.GetExtension(m[0]); var name = ext.Length > 0 ? Path.GetFileNameWithoutExtension(m[0]) : Path.GetFileName(m[0]); var to = Free(dir, name, ext); for (int i = 2; !taken.Add(to); i++) to = Free(dir, name + " (" + i + ")", ext); m[1] = to; }

@@ -216,7 +216,7 @@
       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
 
       <!-- Giostra: se ne vedono tre, le altre scorrono. La notch non cresce mai. -->
-      <Canvas x:Name="Tabs" Grid.Column="1" Width="32" Height="108" Background="Transparent">
+      <Canvas x:Name="Tabs" Panel.ZIndex="1" Grid.Column="1" Width="32" Height="108" Background="Transparent">
         <Button x:Name="TabMusic" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource NoteIcon}"/></Button>
         <Button x:Name="TabShelf" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource FolderIcon}"/></Button>
         <Button x:Name="TabClip" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource ClipIcon}"/></Button>
@@ -231,6 +231,7 @@
       <!-- Musica -->
       <Grid x:Name="PageMusic" Margin="0,0,18,0">
         <Grid.ColumnDefinitions><ColumnDefinition Width="126"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <l:Luce x:Name="Light" xmlns:l="clr-namespace:;assembly=Droplet" Grid.ColumnSpan="2" Margin="-18,-18,-68,-18"/>
         <Ellipse x:Name="Glow" Width="108" Height="108" HorizontalAlignment="Left" Opacity=".28">
           <Ellipse.Effect><BlurEffect Radius="40"/></Ellipse.Effect>
         </Ellipse>
