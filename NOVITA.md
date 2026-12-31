@@ -8,6 +8,16 @@ Il numero cresce solo quando chi usa Droplet se ne accorge:
 
 I piccoli ritocchi escono con la versione successiva.
 
+## 0.4.0 (31 dicembre 2026)
+
+- **La chat agisce:** trova un file da come lo descrivi, anche leggendo cosa c'è dentro. Rinomina, unisce in PDF, crea tabelle Excel, sposta e copia, apre app, cartelle e siti. Prima di rinominare chiede conferma, e rinomine e spostamenti si annullano.
+- **Risposte disegnate:** meteo con icone animate, conversioni al cambio di oggi, conti, timer, confronti, grafici, passi da spuntare, codice, QR, foto trovate e altro ancora. I calcoli li fa Droplet, non l'AI.
+- **Domande sullo schermo:** ritagli una parte dello schermo e chiedi cosa c'è.
+- **Musica:** una luce con i colori della copertina sale dal basso.
+- **Ripiano:** le foto HEIC e WebP diventano JPG con un clic.
+- **Contagocce:** prende un colore dallo schermo e ne copia il codice.
+- **Animazioni:** più morbide in tutta la notch. La chat si svuota quando la chiudi.
+
 ## 0.3.0 (31 dicembre 2026)
 
 - **Chat con l'AI:** Claude, Gemini, OpenAI e altri con la tua chiave, oppure un modello sul tuo PC con LM Studio o Ollama. Il modello si sceglie dentro la barra.

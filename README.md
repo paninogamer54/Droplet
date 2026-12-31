@@ -4,7 +4,7 @@
 
 Una notch per Windows 11, nera e animata, in alto al centro dello schermo.
 
-Versione attuale: **0.3.0**. Cosa cambia in ogni versione: [NOVITA.md](NOVITA.md).
+Versione attuale: **0.4.0**. Cosa cambia in ogni versione: [NOVITA.md](NOVITA.md).
 
 ## Installazione
 
@@ -15,15 +15,17 @@ Droplet non è firmato: al primo avvio Windows può mostrare un avviso. Per aggi
 
 ## Funzioni
 
-- **Musica:** copertina, avanzamento e controlli del brano o video in riproduzione. Sparisce se hai già davanti l'app che suona.
+- **Musica:** copertina, avanzamento e controlli del brano o video in riproduzione, con una luce che prende i colori della copertina. Sparisce se hai già davanti l'app che suona.
 - **Cerca:** Alt+Spazio, scrivi e i file compaiono a ogni lettera. Usa un indice suo dei nomi dei file, tenuto solo in memoria: non passa dalla ricerca di Windows. Perdona gli errori di battitura e trova anche le app.
-- **Chat con l'AI:** con la tua chiave (Claude, OpenAI, Gemini, OpenRouter, Groq, Grok, Mistral, DeepSeek) o con un modello sul PC (LM Studio, Ollama). La pillola si allunga solo a risposta completa.
+- **Chat con l'AI:** con la tua chiave (Claude, OpenAI, Gemini, OpenRouter, Groq, Grok, Mistral, DeepSeek) o con un modello sul PC (LM Studio, Ollama). La pillola si allunga solo a risposta completa e la conversazione si svuota alla chiusura. Si può allegare un ritaglio dello schermo.
+- **La chat agisce:** trova i file da una descrizione, li rinomina, li sposta o li copia, unisce foto e PDF, crea tabelle Excel, apre app, cartelle e siti, gestisce timer, volume e musica. Prima di rinominare chiede conferma; non cancella mai nulla e apre il browser solo se glielo chiedi.
+- **Risposte disegnate:** meteo, conversioni, conti, timer, confronti, grafici, passi, codice, foto, QR, scelte, colori, date, orari, parole e spazio su disco compaiono come schede. I calcoli li fa Droplet.
 - **AI sul testo:** selezioni un testo in qualsiasi app, premi Ctrl due volte e lo correggi, traduci o riassumi, oppure scrivi tu cosa farne. Con Invio il risultato prende il posto dell'originale e gli appunti tornano com'erano. Nei terminali si può solo copiare.
 - **Agenti al lavoro:** cosa stanno facendo Claude Code e Codex e da quanto, con un avviso quando finiscono o aspettano una risposta. Droplet legge i loro diari sul PC, senza modificare nulla.
-- **Cattura:** foto, video (MP4 con l'audio del PC) e testo di tutto lo schermo, di una finestra o di un'area. La notch non compare nelle catture. Il testo viene letto sul PC e nessuna immagine viene salvata.
+- **Cattura:** foto, video (MP4 con l'audio del PC) e testo di tutto lo schermo, di una finestra o di un'area. La notch non compare nelle catture. Il testo viene letto sul PC e nessuna immagine viene salvata. Un contagocce copia il codice di un colore.
 - **Appunti:** le ultime 20 cose copiate, un clic e si incollano. Restano solo in memoria; ciò che i gestori di password segnano come riservato non viene ricordato.
 - **Download:** avanzamento nella notch. A download finito il file va nel ripiano per un'ora; per i programmi e i file oltre 1 GB arriva solo l'avviso.
-- **Ripiano file:** trascina i file sulla notch e riprendili da un'altra finestra. Vengono copiati, l'originale non si sposta.
+- **Ripiano file:** trascina i file sulla notch e riprendili da un'altra finestra. Vengono copiati, l'originale non si sposta. Le foto HEIC e WebP diventano JPG con un clic.
 - **Timer:** da 1 a 180 minuti con un righello da trascinare. Il riquadro si svuota man mano che il tempo passa.
 - **Controlli:** volume, cambio dell'uscita audio con un clic, microfoni muti per tutti i programmi (anche con una scorciatoia) e schermo sempre acceso.
 - **Avviso "Sei muto":** resta visibile per tutto il tempo in cui il microfono di Windows è muto, anche a schermo intero. Il muto interno di Discord o Teams non si vede: usa la scorciatoia di Droplet, che vale per tutti. Droplet sceglie la prima libera tra Ctrl+Alt+M, Ctrl+Alt+N e Ctrl+Shift+M; si cambia dalle impostazioni.
@@ -54,7 +56,9 @@ Nel ripiano: doppio clic apre un file, clic centrale lo toglie.
 
 ## AI e privacy
 
-- Domande e testi vanno solo al servizio che hai scelto, e solo quando premi Invio o un'azione. Con un modello sul PC non esce nulla.
+- Domande e testi vanno solo al servizio che hai scelto, e solo quando premi Invio o un'azione. Con un modello sul PC domande e testi non escono.
+- Quando chiedi di lavorare su dei file, il loro nome e il contenuto che serve vanno allo stesso servizio. Con un modello sul PC restano sul PC.
+- Il meteo e gli orari chiedono i dati a Open-Meteo, che riceve il nome della città. I cambi arrivano da Frankfurter (Banca Centrale Europea), che riceve solo le due valute.
 - Le chiavi sono cifrate da Windows in `ai.dat`, leggibili solo dal tuo account su questo PC. L'uso si paga al servizio, con i suoi prezzi.
 - Se non si capisce di chi è una chiave, Droplet te lo chiede: non la prova mai su più servizi.
 - Per riconoscere Ctrl premuto due volte Droplet guarda solo quale tasto è, e non registra nulla. Si spegne dalle impostazioni.
@@ -76,7 +80,7 @@ mkdir prova
 .\Droplet.exe --test "$PWD\prova"
 ```
 
-In poco più di 30 secondi la cartella contiene `esito.txt` e un'immagine per ogni stato. Così si provano le sezioni di base. Con un numero in fondo si provano le altre: 5 e 6 la cattura, 7 appunti, testo e download, 8 musica e aperture, 9 la ricerca, 10 la chat, 11 gli agenti, 12 il selettore del modello, 13 e 15 l'AI sul testo, 14 la sostituzione in una finestra vera. Le prove 10, 13, 14 e 15 vogliono dei servizi AI finti, all'indirizzo scritto in `DROPLET_FINTI`: senza, la 10 è ridotta e le altre si saltano.
+In poco più di 30 secondi la cartella contiene `esito.txt` e un'immagine per ogni stato. Così si provano le sezioni di base. Con un numero in fondo si provano le altre: 5 e 6 la cattura, 7 appunti, testo e download, 8 musica e aperture, 9 la ricerca, 10 la chat, 11 gli agenti, 12 il selettore del modello, 13 e 15 l'AI sul testo, 14 la sostituzione in una finestra vera, 16 l'avviso, 17 ritagli, JPG e contagocce, 18 le azioni della chat, 20 il meteo, 21 le schede, 22 la luce della musica. La 19 usa un modello vero in LM Studio, scritto in `DROPLET_VERO`. Le prove 10, 13, 14, 15, 17 e 18 vogliono dei servizi AI finti, all'indirizzo scritto in `DROPLET_FINTI`: senza, la 10 è ridotta e le altre si saltano.
 
 ## File
 
@@ -88,10 +92,15 @@ In poco più di 30 secondi la cartella contiene `esito.txt` e un'immagine per og
 | `Extra.cs`, `Avanzamento.cs` | Appunti, testo dallo schermo, download, app che sta suonando |
 | `Cerca.cs`, `Indice.cs` | Barra di ricerca e indice dei file |
 | `Ai.cs`, `Chat.cs`, `Scelta.cs` | Servizi AI e chiavi, chat, scelta del modello |
+| `Attrezzi.cs`, `Aprire.cs`, `Cartelle.cs`, `Mani.cs` | Cosa può fare la chat: file, app, siti, cartelle, conferme e annulla |
+| `Lettore.cs`, `Carte.cs`, `Jpg.cs` | Lettura dei documenti; PDF e tabelle Excel; foto in JPG |
+| `Disegna.cs`, `Schede.cs`, `Codice.cs`, `Meteo.cs` | Schede della chat, codici QR e meteo |
+| `Vista.cs`, `Colore.cs` | Domande su un ritaglio dello schermo; contagocce |
+| `Luce.cs`, `Onda.cs`, `Morbido.cs`, `Invito.cs` | Luce e onda della musica, transizioni, avviso |
 | `Testi.cs`, `Doppio.cs` | AI sul testo selezionato; Ctrl premuto due volte |
 | `Agenti.cs` | Stato di Claude Code e Codex |
 | `Impostazioni.cs` | Impostazioni e griglia delle sezioni |
-| `Prove.cs` | Controlli automatici |
+| `Prove*.cs` | Controlli automatici |
 | `build.ps1` | Compilazione |
 | `icona.ps1` | Ricrea `Droplet.ico` e `logo.png` dal logo in `Droplet.xaml` |
 
@@ -112,7 +121,7 @@ In `Droplet.xaml` crea il pulsante `TabNome` e la griglia `PageNome`, poi aggiun
 
 - Funziona solo sul monitor principale.
 - La percentuale dei download si conosce con Chrome e gli altri browser della stessa famiglia; con le altre app si vede quanto è arrivato.
-- La ricerca guarda i nomi, non il testo dentro i documenti, e salta i file interni di Windows e dei programmi.
+- La barra Cerca guarda i nomi, non il testo dentro i documenti (quello lo cerca la chat), e salta i file interni di Windows e dei programmi.
 - L'AI sul testo non funziona nelle app aperte come amministratore.
 - I giochi a schermo intero esclusivo possono risultare neri nelle catture.
 - L'avvio con Windows è spento: si attiva dalle impostazioni.
