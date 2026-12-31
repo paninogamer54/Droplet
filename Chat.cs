@@ -1,0 +1,465 @@
+// La chat con le AI e lo stato degli agenti, dentro la notch.
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+
+partial class NotchWindow
+{
+    const double ChatMax = 290; // la pillola si allunga, ma non troppo: il resto si scorre
+    Ai ai; Service service; string model;
+    readonly List<Turn> talk = new List<Turn>();
+    readonly Dictionary<string, List<string>> modelLists = new Dictionary<string, List<string>>();
+    readonly Shortcut chatKey = new Shortcut(5, "AGI");
+    CancellationTokenSource asking; string question; // la domanda in attesa di risposta
+    bool chatting, unread, enteringKey, checking; Service keyOwner; int keyTurn;
+
+    bool Writing { get { return searching || chatting; } } // la notch ha la tastiera
+    double ChatHeight
+    {
+        get
+        {
+            if (enteringKey) return BarH;
+            if (choosing) return BarH + PickH;
+            if (service == null) return BarH + 78;
+            if (passage != null) return EditHeight;
+            if (talk.Count == 0) return BarH;
+            var l = F<StackPanel>("ChatLog");
+            l.Measure(new Size(436, double.PositiveInfinity));
+            return BarH + Math.Min(ChatMax, l.DesiredSize.Height) + 16;
+        }
+    }
+
+    void BuildChat()
+    {
+        ai = new Ai(testDir != null ? null : DataFile("ai.dat"));
+        var saved = (prefs["ai.modello"] ?? "").Split(new[] { '|' }, 2);
+        if (saved.Length == 2) { service = Service.Get(saved[0]); model = saved[1]; }
+        if (service != null && !service.Local && !ai.HasKey(service.Id)) service = null;
+        foreach (var n in new[] { "ChatSetup", "ChatScroll", "Brains", "Passage" }) F<FrameworkElement>(n).Visibility = Visibility.Collapsed; // li accende Swap, uno alla volta
+        var box = F<TextBox>("ChatBox"); var key = F<PasswordBox>("KeyBox");
+        box.TextChanged += delegate { ChatGhost(); if (passLang && passage != null) { langAt = 0; DrawLangs(); } if (choosing) { pickAt = 0; DrawModels(); } };
+        box.PreviewKeyDown += delegate(object s, KeyEventArgs e)
+        {
+            if (PickKey(e)) return;
+            if (passage != null) { EditKeys(e); return; }
+            if (e.Key == Key.Enter) { e.Handled = true; AskAi(box.Text); }
+            else if (e.Key == Key.Escape) { e.Handled = true; if (asking != null) StopAsking(); else StopChat(true); }
+            else if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; NewTalk(); }
+            else if (e.Key == Key.PageDown || e.Key == Key.PageUp) { e.Handled = true; var v = F<ScrollViewer>("ChatScroll"); v.ScrollToVerticalOffset(v.VerticalOffset + (e.Key == Key.PageDown ? 180 : -180)); }
+        };
+        key.PasswordChanged += delegate { keyTurn++; checking = false; keyOwner = Service.OfKey(key.Password); KeyHint(null); };
+        key.PreviewKeyDown += delegate(object s, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter) { e.Handled = true; SaveKey(); }
+            else if (e.Key == Key.Escape) { e.Handled = true; EnterKey(false); }
+        };
+        F<Border>("ChatChip").MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; Choose(!choosing); };
+        WireChoice(); BuildEdit();
+        F<Button>("UseLocal").Click += delegate { UseLocal(); };
+        F<Button>("UseKey").Click += delegate { EnterKey(true); };
+        F<Button>("AiPill").Click += delegate { StartChat(); };
+        ai.Think = prefs["ai.ragiona"] == "si";
+        // Sfumatura in fondo solo se sotto c'e' davvero altro testo
+        F<ScrollViewer>("ChatScroll").ScrollChanged += delegate(object s, ScrollChangedEventArgs e)
+        {
+            var v = (ScrollViewer)s; bool more = v.ScrollableHeight - v.VerticalOffset > 2;
+            if (more != (v.OpacityMask != null)) v.OpacityMask = more ? below : null;
+        };
+        F<Grid>("Chat").MouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; };
+        foreach (var id in new[] { "openai", "mistral", "deepseek" })
+        {
+            var mine = Service.Get(id); var b = new TextBlock { Text = mine.Name, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Lagoon), Cursor = Cursors.Hand, Padding = new Thickness(12, 4, 0, 4) };
+            b.MouseEnter += delegate { b.TextDecorations = TextDecorations.Underline; }; b.MouseLeave += delegate { b.TextDecorations = null; };
+            b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; keyOwner = mine; SaveKey(); };
+            F<StackPanel>("KeyOwners").Children.Add(b);
+        }
+        Deactivated += delegate { if (chatting) StopChat(false); };
+        RefreshAi();
+    }
+
+    static readonly Brush below = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Colors.Black, .86), new GradientStop(Colors.Transparent, 1) }, new Point(0, 0), new Point(0, 1));
+
+    // ---------- Aprire e chiudere ----------
+
+    void StartChat()
+    {
+        if (capturing || countdown > 0) return;
+        if (chatting) { StopChat(true); return; }
+        if (searching) StopSearch(false);
+        chatting = true; if (passage == null) unread = false; enteringKey = false; searchTurn++; // ferma la chiusura ritardata della ricerca
+        host.Height = 420;
+        var g = F<Grid>("Chat"); g.Visibility = Visibility.Visible; g.IsHitTestVisible = true; Fade(g, 1, 180, 40);
+        F<Grid>("Search").Visibility = Visibility.Collapsed;
+        RefreshAi();
+        if (open) Retarget(); else SetOpen(true);
+        var o = F<Grid>("Open"); o.IsHitTestVisible = false; Fade(o, 0, 80, 0);
+        TakeKeyboard(F<TextBox>("ChatBox"));
+        if (service != null) LoadModels(service);
+    }
+
+    void StopChat(bool giveBack)
+    {
+        if (!chatting) return;
+        if (choosing) Choose(false);
+        chatting = enteringKey = false; CloseEdit(); F<PasswordBox>("KeyBox").Clear();
+        var g = F<Grid>("Chat"); g.IsHitTestVisible = false; Fade(g, 0, 90, 0);
+        StepAside(.7); Retarget(); LeaveKeyboard(giveBack); RefreshAi(); RefreshCompact();
+        Settle(g);
+    }
+
+    void TakeKeyboard(UIElement field)
+    {
+        if (testDir != null && part != "14") return;
+        searchedFrom = Native.GetForegroundWindow();
+        Native.SetWindowLong(hwnd, -20, Native.GetWindowLong(hwnd, -20) & ~0x08000000);
+        Activate(); SetForegroundWindow(hwnd);
+        field.Focus(); Keyboard.Focus(field);
+    }
+    void LeaveKeyboard(bool giveBack)
+    {
+        if (testDir != null && part != "14") return;
+        Native.SetWindowLong(hwnd, -20, Native.GetWindowLong(hwnd, -20) | 0x08000000);
+        if (giveBack) SetForegroundWindow(searchedFrom);
+    }
+    // Finita la dissolvenza la finestra torna bassa
+    void Settle(Grid g)
+    {
+        var t = ++searchTurn;
+        Task.Delay(420).ContinueWith(delegate { Dispatcher.BeginInvoke(new Action(delegate { if (!Writing && t == searchTurn) { g.Visibility = Visibility.Collapsed; host.Height = 280; } })); });
+    }
+
+    // ---------- Domanda e risposta ----------
+
+    async void AskAi(string text)
+    {
+        text = text.Trim();
+        if (text.Length == 0 || asking != null || service == null) return;
+        var me = asking = new CancellationTokenSource(); question = text; slowAnswer = false; Patience(me);
+        F<TextBox>("ChatBox").Text = ""; RefreshAi(); RefreshCompact();
+        var s = service; var m = model; Turn turn;
+        try
+        {
+            turn = await Task.Run(async delegate
+            {
+                if (s.Local && !await ai.Awake(s, me.Token)) throw new AiError(s.Name + " non risponde: aprilo e riprova");
+                return await ai.Ask(s, m, new List<Turn>(talk), text, me.Token);
+            });
+        }
+        catch (OperationCanceledException) { turn = null; }
+        catch (AiError e) { turn = new Turn { Question = text, Answer = e.Message, Failed = true }; }
+        catch (Exception) { turn = new Turn { Question = text, Answer = "Qualcosa è andato storto, riprova", Failed = true }; }
+        if (asking != me) return;
+        asking = null; question = null;
+        if (turn == null) { if (F<TextBox>("ChatBox").Text.Length == 0) F<TextBox>("ChatBox").Text = text; F<TextBox>("ChatBox").CaretIndex = 9999; RefreshAi(); RefreshCompact(); return; }
+        talk.Add(turn);
+        AddTurn(turn);
+        unread = !chatting || passage != null;
+        RefreshAi(); RefreshCompact();
+        if (chatting) Retarget(); // solo adesso, a risposta completa, la pillola si allunga
+    }
+    void StopAsking() { if (asking != null) asking.Cancel(); }
+
+    void NewTalk()
+    {
+        StopAsking(); talk.Clear(); unread = false;
+        RefreshAi(); RefreshCompact(); if (chatting) Retarget();
+    }
+
+    void AddTurn(Turn t)
+    {
+        var log = F<StackPanel>("ChatLog"); if (talk.Count == 1) log.Children.Clear();
+        var g = new StackPanel { Margin = new Thickness(0, log.Children.Count == 0 ? 0 : 14, 0, 0) };
+        var top = new Grid { Margin = new Thickness(6, 0, 0, 3) };
+        top.Children.Add(new TextBlock { Text = t.Question, FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93)), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 66, 0) });
+        if (!t.Failed)
+        {
+            var copy = new TextBlock { Text = "Copia", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Lagoon), HorizontalAlignment = HorizontalAlignment.Right, Cursor = Cursors.Hand, Padding = new Thickness(10, 4, 6, 4) };
+            copy.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; if (testDir == null && PutClip(new Clip { Text = t.Answer })) { ownCopy = 0; ClipboardChanged(); copy.Text = "Copiato"; } };
+            top.Children.Add(copy);
+        }
+        g.Children.Add(top);
+        g.Children.Add(t.Failed ? (UIElement)new TextBlock { Text = t.Answer, FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Coral), Margin = new Thickness(6, 0, 6, 4) } : Written.View(t.Answer));
+        log.Children.Add(g);
+        g.Opacity = 0; Fade(g, 1, 260, 90);
+        log.UpdateLayout();
+        // Si parte dall'inizio della risposta nuova, non dalla fine
+        Dispatcher.BeginInvoke(new Action(delegate { var v = F<ScrollViewer>("ChatScroll"); if (log.Children.Contains(g)) v.ScrollToVerticalOffset(g.TranslatePoint(new Point(0, 0), log).Y); }), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    // ---------- Aspetto ----------
+
+    static string Short(string m)
+    {
+        if (m == null) return "";
+        m = m.Substring(m.LastIndexOf('/') + 1);
+        if (m.StartsWith("claude-")) { var p = m.Substring(7).Split('-'); return "Claude " + char.ToUpper(p[0][0]) + p[0].Substring(1) + (p.Length > 1 ? " " + string.Join(".", p, 1, Math.Min(2, p.Length - 1)) : ""); }
+        return m.Length > 22 ? m.Substring(0, 21) + "…" : m;
+    }
+
+    void RefreshAi()
+    {
+        bool wait = asking != null, setup = service == null && !enteringKey && !choosing;
+        bool edit = passage != null && !enteringKey && !setup && !choosing, read = passage == null && !enteringKey && !setup && !choosing && talk.Count > 0;
+        Swap(F<Grid>("ChatSetup"), setup, read || edit || choosing); Swap(F<ScrollViewer>("ChatScroll"), read, setup || edit || choosing); Swap(F<Grid>("Brains"), choosing, read || edit || setup); Swap(F<StackPanel>("Passage"), edit, read || setup || choosing);
+        DrawEdit();
+        F<TextBox>("ChatBox").Visibility = enteringKey || service == null ? Visibility.Collapsed : Visibility.Visible;
+        F<TextBox>("ChatBox").IsReadOnly = passage != null ? passing != null : wait;
+        F<PasswordBox>("KeyBox").Visibility = F<StackPanel>("KeySide").Visibility = enteringKey ? Visibility.Visible : Visibility.Collapsed;
+        F<ScrollViewer>("ChatScroll").MaxHeight = ChatMax;
+        F<Border>("ChatChip").Visibility = enteringKey || service == null ? Visibility.Collapsed : Visibility.Visible;
+        F<TextBlock>("ChatChipText").Text = Short(model);
+        bool busy = chatting && (passage != null ? passing != null : wait) || chatting && checking;
+        F<System.Windows.Shapes.Path>("ChatSpark").Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
+        F<System.Windows.Shapes.Path>("ChatSpark").Data = (Geometry)host.FindResource(enteringKey ? "KeyIcon" : passage != null ? "PenIcon" : "ChatIcon");
+        F<StackPanel>("ChatDots").Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        Dots(busy);
+        ChatGhost();
+        F<TextBlock>("AiPillText").Text = wait ? "Sta rispondendo…" : unread ? "Risposta pronta" : "Chiedi qualcosa";
+        F<TextBlock>("AiPillText").Foreground = new SolidColorBrush(unread ? Lagoon : Color.FromRgb(0x8E, 0x8E, 0x93));
+        F<TextBlock>("AiPillModel").Text = service == null ? "" : Short(model);
+        DrawAgent();
+    }
+
+    // Cio' che esce sfuma mentre la pillola gli si chiude sopra: sparendo di colpo lascerebbe una pancia nera vuota
+    readonly HashSet<FrameworkElement> shown = new HashSet<FrameworkElement>();
+    void Swap(FrameworkElement e, bool on, bool replaced)
+    {
+        if (on == shown.Contains(e)) return;
+        e.IsHitTestVisible = on;
+        if (on) { shown.Add(e); if (e.Visibility != Visibility.Visible) { e.BeginAnimation(OpacityProperty, null); e.Opacity = 0; e.Visibility = Visibility.Visible; } Fade(e, 1, 190, 50); return; }
+        shown.Remove(e);
+        var a = new DoubleAnimation(0, TimeSpan.FromMilliseconds(replaced ? 80 : 320)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn } };
+        a.Completed += delegate { if (!shown.Contains(e)) e.Visibility = Visibility.Collapsed; };
+        e.BeginAnimation(OpacityProperty, a);
+    }
+
+    void ChatGhost()
+    {
+        var g = F<TextBlock>("ChatGhost"); bool none = F<TextBox>("ChatBox").Text.Length == 0;
+        g.Text = enteringKey ? "Incolla la chiave: Claude, OpenAI, Gemini…" : service == null || choosing ? "Chi deve risponderti?" : passage != null ? passing != null ? passDoing : passLang ? "In che lingua?" : passResult == null ? "O scrivi cosa farne" : "Cambia ancora qualcosa" : question != null && slowAnswer ? "Ci sta mettendo un po'… Esc la ferma" : question ?? (talk.Count == 0 ? "Chiedi qualcosa" : "Continua…");
+        g.Visibility = (enteringKey ? F<PasswordBox>("KeyBox").Password.Length == 0 : none) ? Visibility.Visible : Visibility.Collapsed;
+        g.Foreground = new SolidColorBrush(question != null && passage == null || passing != null ? Color.FromRgb(0x8E, 0x8E, 0x93) : Color.FromRgb(0x5A, 0x5A, 0x60));
+    }
+
+    bool dotting;
+    void Dots(bool on)
+    {
+        if (on == dotting) return;
+        dotting = on; int i = 0;
+        foreach (UIElement e in F<StackPanel>("ChatDots").Children)
+        {
+            var t = new TranslateTransform(); e.RenderTransform = t;
+            if (on)
+            {
+                var a = new DoubleAnimation(2.5, -2.5, TimeSpan.FromMilliseconds(420)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromMilliseconds(i++ * 140), EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+                Timeline.SetDesiredFrameRate(a, 30); t.BeginAnimation(TranslateTransform.YProperty, a);
+            }
+        }
+    }
+
+    // ---------- Scegliere chi risponde ----------
+
+    void Use(Service s, string m)
+    {
+        service = s; model = m; prefs["ai.modello"] = s.Id + "|" + m;
+        RefreshAi(); if (chatting) { Retarget(); F<TextBox>("ChatBox").Focus(); }
+    }
+
+    async void LoadModels(Service s)
+    {
+        try { var l = await Task.Run(delegate { return ai.Models(s, null, CancellationToken.None); }); if (l.Count == 0) return; modelLists[s.Id] = l; if (service == s && !l.Contains(model)) Use(s, Ai.Default(s, l)); } catch { }
+    }
+
+    async void UseLocal()
+    {
+        var text = F<TextBlock>("UseLocalText"); text.Text = "Lo sto cercando…"; F<Button>("UseLocal").IsEnabled = false;
+        try
+        {
+            foreach (var id in new[] { "ollama", "lmstudio" })
+            {
+                var s = Service.Get(id);
+                var l = await Task.Run(async delegate { return await ai.Awake(s, CancellationToken.None) ? await ai.Models(s, null, CancellationToken.None) : new List<string>(); });
+                if (l.Count == 0) continue;
+                modelLists[id] = l; Use(s, Ai.Default(s, l)); text.Text = "LM Studio o Ollama"; return;
+            }
+            text.Text = "Installa LM Studio o Ollama";
+        }
+        catch { text.Text = "Non risponde, riprova"; }
+        finally { F<Button>("UseLocal").IsEnabled = true; }
+    }
+
+    // ---------- Chiave ----------
+
+    void EnterKey(bool on)
+    {
+        enteringKey = on; keyOwner = null; F<PasswordBox>("KeyBox").Clear(); KeyHint(null); RefreshAi(); Retarget();
+        if (testDir == null) (on ? (UIElement)F<PasswordBox>("KeyBox") : F<TextBox>("ChatBox")).Focus();
+    }
+
+    void KeyHint(string error)
+    {
+        var k = F<PasswordBox>("KeyBox").Password.Trim(); bool ask = error == null && k.Length > 12 && keyOwner == null;
+        F<StackPanel>("KeyOwners").Visibility = ask ? Visibility.Visible : Visibility.Collapsed;
+        F<Grid>("KeyVerdict").Visibility = error != null ? Visibility.Visible : Visibility.Collapsed;
+        if (error != null) Verdict(F<Grid>("KeyVerdict"), false);
+        KeySays(error ?? (keyOwner != null ? keyOwner.Name + ", premi Invio" : ask ? "Di chi è?" : ""), error != null ? Coral : keyOwner != null ? Lagoon : Color.FromRgb(0x8E, 0x8E, 0x93));
+        RefreshAi();
+    }
+    void KeySays(string t, Color c) { var x = F<TextBlock>("KeyText"); x.Text = t; x.Foreground = new SolidColorBrush(c); x.ToolTip = t.Length > 30 ? t : null; }
+
+    async void SaveKey()
+    {
+        var box = F<PasswordBox>("KeyBox"); var k = box.Password.Trim(); var s = keyOwner;
+        if (k.Length == 0 || s == null || checking) return;
+        int turn = keyTurn; string error = null; List<string> l = null;
+        KeyHint(null); checking = true; KeySays("Controllo…", Color.FromRgb(0x8E, 0x8E, 0x93)); RefreshAi();
+        try
+        {
+            l = await Task.Run(delegate { return ai.Models(s, k, CancellationToken.None); });
+            if (l.Count == 0) error = "Nessun modello per chattare";
+        }
+        catch (AiError e) { error = e.Message; }
+        catch { error = "Non riesco a controllarla"; }
+        // Chiave cambiata o annullata nel frattempo. Se invece hai solo chiuso la chat, il controllo vale lo stesso
+        if (turn != keyTurn && chatting) return;
+        checking = false;
+        if (error != null) { KeyHint(error); box.SelectAll(); return; }
+        ai.SetKey(s.Id, k); modelLists[s.Id] = l;
+        clips.RemoveAll(delegate(Clip c) { return c.Text != null && c.Text.Trim() == k; }); RefreshClips(); // non deve restare negli appunti
+        if (chatting && enteringKey)
+        {
+            checking = true; // finche' si vede la spunta Invio non rifa' il controllo
+            KeySays(s.Name, Lagoon); F<Grid>("KeyVerdict").Visibility = Visibility.Visible; Verdict(F<Grid>("KeyVerdict"), true);
+            F<StackPanel>("ChatDots").Visibility = Visibility.Collapsed; F<System.Windows.Shapes.Path>("ChatSpark").Visibility = Visibility.Visible; Dots(false);
+            await Task.Delay(1150);
+            if (turn == keyTurn) { enteringKey = false; box.Clear(); }
+        }
+        Use(s, Ai.Default(s, l));
+    }
+
+    async void ChatKeyPressed() { await Task.Yield(); StartChat(); }
+
+    // ---------- Agenti al lavoro ----------
+
+    string agentSeen = "";
+    Agents agents; Agent[] working = new Agent[0]; bool agentInFront;
+    Agent Busy { get { return agentInFront || working.Length == 0 ? null : working[0]; } }
+
+    void WatchAgents()
+    {
+        if (agents != null) { agents.Dispose(); agents = null; working = new Agent[0]; RefreshAi(); RefreshCompact(); }
+        if (testDir != null || !prefs.On("agenti")) return;
+        agents = new Agents(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), delegate(Agent[] a, Agent end) { Dispatcher.BeginInvoke(new Action(delegate { ShowAgents(a, end); })); });
+    }
+
+    void ShowAgents(Agent[] a, Agent end)
+    {
+        bool same = working.Length > 0 == a.Length > 0;
+        working = a; DrawAgent();
+        if (end != null && !AgentFront(end) && !fullscreen && !open && !capturing && !Recording && flight == null && !ShotOn) Notice(null, end.Name + " ha finito", "SparkIcon");
+        else
+        {
+            // Si ridisegna solo se cambia cio' che si vede, non a ogni riga del diario
+            var b = Busy; var see = b == null ? "" : b.Name + "|" + b.Doing + "|" + b.Waiting;
+            if (see != agentSeen || !same) { agentSeen = see; RefreshCompact(); }
+        }
+        UpdateSecondTimer();
+    }
+
+    // Se hai gia' davanti l'agente, non serve ripetertelo
+    bool AgentFront(Agent a)
+    {
+        var n = (frontName ?? "").ToLowerInvariant();
+        return a.Terminal ? n == "windowsterminal" || n == "cmd" || n == "powershell" || n == "pwsh" || n == "conhost" : n == a.Kind || a.Kind == "codex" && n == "chatgpt";
+    }
+    void WatchAgentApp(IntPtr fg)
+    {
+        if (working.Length == 0) return;
+        if (fg != frontWindow && fg != IntPtr.Zero && fg != hwnd) { frontWindow = fg; Front.Describe(fg, out frontName, out frontId); }
+        bool front = AgentFront(working[0]);
+        if (front != agentInFront) { agentInFront = front; RefreshCompact(); }
+    }
+    static string Long(Agent a) { var t = DateTime.UtcNow - a.Since; return Fmt(t < TimeSpan.Zero ? TimeSpan.Zero : t); }
+
+    void DrawAgent()
+    {
+        var a = working.Length > 0 ? working[0] : null; var dim = Color.FromRgb(0x8E, 0x8E, 0x93);
+        F<TextBlock>("AgentName").Text = a == null ? "Nessun agente al lavoro" : a.Name + (working.Length > 1 ? " e altri " + (working.Length - 1) : "");
+        F<TextBlock>("AgentDoing").Text = a == null ? "Qui vedi cosa fanno Claude Code e Codex" : a.Doing;
+        F<TextBlock>("AgentDoing").Foreground = new SolidColorBrush(a != null && a.Waiting ? Amber : dim);
+        F<TextBlock>("AgentTime").Text = a == null ? "" : Long(a);
+        F<System.Windows.Shapes.Path>("AgentIcon").Fill = new SolidColorBrush(a == null ? Color.FromRgb(0x5A, 0x5A, 0x60) : a.Waiting ? Amber : Lagoon);
+    }
+    void TickAgent()
+    {
+        if (open && page == "Ai") DrawAgent();
+        if (rightAct == "agent" && !ShotOn && !HudOn && Busy != null && !Busy.Waiting) F<TextBlock>("CText").Text = Long(Busy);
+    }
+}
+
+// Dal testo con i segni dei modelli (**grassetto**, elenchi, codice) a un testo vero, che si puo' selezionare
+static class Written
+{
+    static readonly Brush Soft = new SolidColorBrush(Color.FromRgb(0xE8, 0xE8, 0xED)), Code = new SolidColorBrush(Color.FromRgb(0x1C, 0x1C, 0x1E)), Mint = new SolidColorBrush(Color.FromRgb(0x4D, 0xE8, 0xC2));
+    static readonly FontFamily Mono = new FontFamily("Cascadia Mono, Consolas");
+
+    public static RichTextBox View(string text)
+    {
+        var d = new FlowDocument { PagePadding = new Thickness(0), FontSize = 14, LineHeight = 20, TextAlignment = TextAlignment.Left, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), Foreground = Soft };
+        var lines = text.Replace("\r", "").Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            var l = lines[i]; var t = l.TrimStart();
+            if (t.StartsWith("```"))
+            {
+                var code = new List<string>(); for (i++; i < lines.Length && !lines[i].TrimStart().StartsWith("```"); i++) code.Add(lines[i]);
+                d.Blocks.Add(new Paragraph(new Run(string.Join("\n", code))) { FontFamily = Mono, FontSize = 12.5, LineHeight = 17, Background = Code, Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 4, 0, 8) });
+                continue;
+            }
+            if (t.Length == 0) continue;
+            int pad = l.Length - t.Length; var p = new Paragraph { Margin = new Thickness(0, 0, 0, 6) };
+            if (t[0] == '#') { p.FontWeight = FontWeights.SemiBold; p.FontSize = 15; p.Margin = new Thickness(0, 4, 0, 4); t = t.TrimStart('#').Trim(); }
+            else if (t == "---" || t == "***") continue;
+            else if ((t[0] == '-' || t[0] == '*' || t[0] == '•') && t.Length > 1 && t[1] == ' ') { Bullet(p, "•", pad); t = t.Substring(2).Trim(); }
+            else
+            {
+                int n = 0; while (n < t.Length && char.IsDigit(t[n])) n++;
+                if (n > 0 && n < 3 && n + 1 < t.Length && t[n] == '.' && t[n + 1] == ' ') { Bullet(p, t.Substring(0, n + 1), pad); t = t.Substring(n + 2); }
+            }
+            Inline(p.Inlines, t);
+            d.Blocks.Add(p);
+        }
+        return new RichTextBox(d) { IsReadOnly = true, IsDocumentEnabled = true, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0), Margin = new Thickness(1, 0, 4, 0), SelectionBrush = Mint, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, FocusVisualStyle = null };
+    }
+
+    static void Bullet(Paragraph p, string mark, int pad)
+    {
+        double left = 20 + Math.Min(3, pad / 2) * 16;
+        p.Margin = new Thickness(left, 0, 0, 3); p.TextIndent = -18;
+        p.Inlines.Add(new Run(mark + (mark == "•" ? "   " : "  ")) { Foreground = Mint });
+    }
+
+    static void Inline(InlineCollection to, string t)
+    {
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(t, @"\*\*(.+?)\*\*|`([^`]+)`|\*([^\s*][^*]*)\*|\[([^\]]+)\]\((https?://[^)\s]+)\)|([^*`\[]+|.)"))
+        {
+            if (m.Groups[1].Success) to.Add(new Run(m.Groups[1].Value.Replace("`", "")) { FontWeight = FontWeights.SemiBold, Foreground = Brushes.White });
+            else if (m.Groups[2].Success) to.Add(new Run(m.Groups[2].Value) { FontFamily = Mono, FontSize = 12.5, Foreground = Mint });
+            else if (m.Groups[3].Success) to.Add(new Run(m.Groups[3].Value) { FontStyle = FontStyles.Italic });
+            else if (m.Groups[4].Success)
+            {
+                var url = m.Groups[5].Value; var h = new Hyperlink(new Run(m.Groups[4].Value)) { Foreground = Mint, ToolTip = url };
+                h.Click += delegate { try { System.Diagnostics.Process.Start(url); } catch { } };
+                to.Add(h);
+            }
+            else to.Add(new Run(m.Value));
+        }
+    }
+}

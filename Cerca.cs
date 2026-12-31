@@ -13,7 +13,7 @@ using Point = System.Windows.Point;
 
 partial class NotchWindow
 {
-    public const string Version = "0.2.0";
+    public const string Version = "0.3.0";
     const int MaxHits = 6; const double RowH = 46, BarH = 62;
     readonly FileIndex index = new FileIndex();
     readonly Shortcut searchKey = new Shortcut(4, new[] { "Alt+Spazio", "Ctrl+Spazio", "Ctrl+Alt+Spazio" }, new[] { 0x4001, 0x4002, 0x4003 }, new[] { 0x20, 0x20, 0x20 });
@@ -55,20 +55,17 @@ partial class NotchWindow
     {
         if (capturing || countdown > 0) return;
         if (searching) { StopSearch(true); return; }
+        if (chatting) StopChat(false);
         searching = true;
         if (testDir == null) index.Refresh(20); // cio' che hai appena creato si trova comunque: l'indice si rifa' mentre scrivi
         hits = new List<Hit>(); answered = ""; ShowHits();
         F<TextBox>("SearchBox").Text = "";
-        host.Height = 420;
+        host.Height = 420; F<Grid>("Chat").Visibility = Visibility.Collapsed;
         var g = F<Grid>("Search"); g.Visibility = Visibility.Visible; g.IsHitTestVisible = true; Fade(g, 1, 180, 40);
         if (open) Retarget(); else SetOpen(true);
         var o = F<Grid>("Open"); o.IsHitTestVisible = false; Fade(o, 0, 80, 0);
-        if (testDir != null) return;
         // Solo per scrivere la notch prende la tastiera; alla chiusura la restituisce a chi l'aveva
-        searchedFrom = Native.GetForegroundWindow();
-        Native.SetWindowLong(hwnd, -20, Native.GetWindowLong(hwnd, -20) & ~0x08000000);
-        Activate(); SetForegroundWindow(hwnd);
-        F<TextBox>("SearchBox").Focus(); Keyboard.Focus(F<TextBox>("SearchBox"));
+        TakeKeyboard(F<TextBox>("SearchBox"));
     }
 
     void StopSearch(bool giveBack)
@@ -77,13 +74,8 @@ partial class NotchWindow
         searching = false; searchTurn++;
         var g = F<Grid>("Search"); g.IsHitTestVisible = false; Fade(g, 0, 90, 0);
         StepAside(.7); Retarget();
-        if (testDir == null)
-        {
-            Native.SetWindowLong(hwnd, -20, Native.GetWindowLong(hwnd, -20) | 0x08000000);
-            if (giveBack) SetForegroundWindow(searchedFrom);
-        }
-        var t = searchTurn;
-        Task.Delay(420).ContinueWith(delegate { Dispatcher.BeginInvoke(new Action(delegate { if (!searching && t == searchTurn) { g.Visibility = Visibility.Collapsed; host.Height = 280; } })); });
+        LeaveKeyboard(giveBack);
+        Settle(g);
     }
 
     // A ogni lettera: la ricerca precedente si ferma e parte quella nuova
@@ -94,6 +86,8 @@ partial class NotchWindow
         if (q.Length == 0) { hits = new List<Hit>(); answered = ""; ShowHits(); return; }
         var found = await Task.Run(delegate { return index.Search(q, MaxHits, delegate { return turn != searchTurn; }); });
         if (turn != searchTurn || !searching) return;
+        var own = OwnHits(q);
+        if (own.Count > 0) { found.InsertRange(found.Count > 0 && found[0].App && own[0].Score < 60 ? 1 : 0, own); if (found.Count > MaxHits) found.RemoveRange(MaxHits, found.Count - MaxHits); }
         bool same = found.Count == hits.Count && answered.Length > 0 && found.TrueForAll(delegate(Hit h) { return hits.Exists(delegate(Hit o) { return o.Path == h.Path; }); });
         hits = found; answered = q;
         if (!same) chosen = 0;
@@ -123,7 +117,7 @@ partial class NotchWindow
         else if (e.Key == Key.Up) Choose_(chosen - 1);
         else if (e.Key == Key.Enter) OpenHit(chosen, ctrl);
         else if (e.Key == Key.Escape) StopSearch(true);
-        else if (e.Key == Key.C && ctrl && F<TextBox>("SearchBox").SelectionLength == 0 && chosen < hits.Count && !hits[chosen].App) { PutClip(new Clip { Files = new[] { hits[chosen].Path } }); StopSearch(true); Notice(null, "File copiato", "ClipIcon"); }
+        else if (e.Key == Key.C && ctrl && F<TextBox>("SearchBox").SelectionLength == 0 && chosen < hits.Count && !hits[chosen].App && hits[chosen].Go == null) { PutClip(new Clip { Files = new[] { hits[chosen].Path } }); StopSearch(true); Notice(null, "File copiato", "ClipIcon"); }
         else return;
         e.Handled = true;
     }
@@ -132,6 +126,7 @@ partial class NotchWindow
     {
         if (n < 0 || n >= hits.Count) return;
         var h = hits[n];
+        if (h.Go != null) { StopSearch(true); h.Go(); return; }
         try
         {
             if (h.App) launch("explorer.exe", h.Path);
@@ -146,7 +141,7 @@ partial class NotchWindow
     int armedHit = -1; Point hitDown;
     void DragHit(int n, MouseEventArgs e)
     {
-        if (armedHit != n || e.LeftButton != MouseButtonState.Pressed || (e.GetPosition(this) - hitDown).Length < 6 || n >= hits.Count || hits[n].App) return;
+        if (armedHit != n || e.LeftButton != MouseButtonState.Pressed || (e.GetPosition(this) - hitDown).Length < 6 || n >= hits.Count || hits[n].App || hits[n].Go != null) return;
         armedHit = -1; draggingOut = true;
         try { DragDrop.DoDragDrop(rows[n].View, new DataObject(DataFormats.FileDrop, new[] { hits[n].Path }), DragDropEffects.Copy | DragDropEffects.Link); }
         catch { }
@@ -189,12 +184,18 @@ class HitRow
 
     public async void Show(Hit h, string query, System.Windows.Threading.Dispatcher ui)
     {
-        View.Visibility = Visibility.Visible; app = h.App;
+        View.Visibility = Visibility.Visible; app = h.App || h.Go != null;
         Mark(h.Name, query);
-        where.Text = h.App ? "App" : Friendly(h.Where); when.Text = h.App ? "" : Age(h.Changed);
-        View.ToolTip = h.App ? null : h.Path;
+        where.Text = h.App ? "App" : h.Go != null ? h.Where : Friendly(h.Where); when.Text = app ? "" : Age(h.Changed);
+        View.ToolTip = app ? null : h.Path;
         if (path == h.Path) return;
         path = h.Path;
+        if (h.Own != null)
+        {
+            // Stessa icona della sezione, con il suo respiro intorno
+            var d = new DrawingGroup(); d.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(-4, -4, 24, 24)))); d.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromRgb(0x4D, 0xE8, 0xC2)), null, h.Own));
+            icon.Source = new DrawingImage(d); return;
+        }
         ImageSource img;
         if (icons.TryGetValue(path, out img)) { icon.Source = img; return; }
         icon.Source = null;

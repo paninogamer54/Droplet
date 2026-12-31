@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -268,6 +269,9 @@ partial class NotchWindow
         Check("le cartelle di servizio non sporcano", !ask("index.js").Exists(delegate(Hit x) { return x.Name == "index.js"; }));
         Check("il percorso e' giusto", File.Exists(ask("readme")[0].Path));
 
+        Check("dalla ricerca si va alle sezioni", OwnHits("timer")[0].Path == "droplet:Timer" && OwnHits("screenshot")[0].Path == "droplet:Capture");
+        Check("e alle impostazioni", OwnHits("voce")[0].Name == "Voce nei video" && OwnHits("zzz").Count == 0 && OwnHits("a").Count == 0);
+        StartSearch(); F<TextBox>("SearchBox").Text = "voce"; await Task.Delay(700); Shot("0-impostazione", 420); OpenHit(0, false); await Task.Delay(700); Shot("0b-arrivo"); Check("si apre il gruppo giusto", open && !searching && page == "Settings" && settingsGroup == 2); holdUntil = DateTime.MinValue; SetOpen(false); await Task.Delay(900);
         StartSearch(); await Task.Delay(700); Shot("1-barra", 420); Check("si apre bassa, solo la barra", searching && h.X == BarH && w.X == OpenW);
         var box = F<TextBox>("SearchBox"); var seen = new System.Collections.Generic.List<int>();
         foreach (var c in "drop") { box.Text += c; await Task.Delay(90); seen.Add(hits.Count); }
@@ -281,5 +285,155 @@ partial class NotchWindow
         StartSearch(); box.Text = "readme"; await Task.Delay(200); OpenHit(0, true); Check("Ctrl+Invio mostra la cartella", opened.StartsWith("explorer.exe|/select,"));
         await Task.Delay(600); cursor = delegate { return new Point(360, 5); }; SelectPage("Search"); SetOpen(true); await Task.Delay(700); Shot("4-sezione"); Check("le sezioni tornano normali", F<Grid>("Open").Visibility == Visibility.Visible && h.X == OpenH);
         cursor = delegate { return far; }; SetOpen(false); await Task.Delay(500);
+    }
+
+    async Task Until(Func<bool> done, int ms) { for (int i = 0; i < ms / 50 && !done(); i++) await Task.Delay(50); }
+
+    async Task TestAi()
+    {
+        var far = new Point(0, 270); cursor = delegate { return far; };
+        Check("le chiavi si riconoscono", Service.OfKey("sk-ant-api03-x").Id == "claude" && Service.OfKey("AIzaSyX").Id == "gemini" && Service.OfKey("sk-proj-abc").Id == "openai" && Service.OfKey("sk-or-v1-x").Id == "openrouter" && Service.OfKey("sk-0123456789abcdef0123456789abcdef").Id == "deepseek" && Service.OfKey("chissa") == null);
+        var data = new DataObject(DataFormats.UnicodeText, "sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWX"); int had = clips.Count; await Remember(data); Check("una chiave copiata non finisce negli appunti", clips.Count == had);
+        var safe = Path_(testDir, "ai.dat"); var one = new Ai(safe); one.SetKey("claude", "sk-ant-segreta"); var raw = System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(safe));
+        Check("la chiave sul disco e' cifrata e si rilegge", !raw.Contains("segreta") && new Ai(safe).HasKey("claude")); one.SetKey("claude", null); Check("togliendola il file sparisce", !File.Exists(safe));
+        var gm = new System.Collections.Generic.List<string> { "gemini-helium", "gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.8-flash-lite" }; Check("per Gemini sceglie il Flash piu' recente", Ai.Default(Service.Get("gemini"), gm) == "gemini-3.8-flash" && Ai.Default(Service.Get("openai"), new System.Collections.Generic.List<string> { "gpt-5.2-codex", "gpt-5.2", "gpt-4.1" }) == "gpt-5.2");
+        Check("il ragionamento dei modelli locali si toglie", Ai.Clean("<think>boh</think>\n\nCiao") == "Ciao" && Ai.Clean("pensa pensa</think>Ciao") == "Ciao");
+
+        StartChat(); await Task.Delay(700); Shot("1-scelta", 420); EnterKey(true); F<PasswordBox>("KeyBox").Password = "sk-boh-1234567890abcdef"; await Task.Delay(500); Shot("2-chiave", 420);
+        Check("chiave ambigua: chiede di chi e'", keyOwner == null && F<StackPanel>("KeyOwners").Visibility == Visibility.Visible);
+
+        // Finti servizi che controllano la richiesta come quelli veri (falsi.js)
+        var fake = Environment.GetEnvironmentVariable("DROPLET_FINTI");
+        if (fake != null)
+        {
+            Service.Get("claude").Url = fake + "/claude/v1"; Service.Get("openai").Url = fake + "/openai/v1"; Service.Get("lmstudio").Url = fake + "/lm/v1";
+            F<PasswordBox>("KeyBox").Password = "sk-ant-sbagliata"; SaveKey(); await Until(delegate { return F<TextBlock>("KeyText").Text.Contains("non valida"); }, 4000); await Task.Delay(150); Shot("k1-croce-a-meta", 420); await Task.Delay(500); Shot("k2-croce", 420); Check("chiave sbagliata: X rossa, lo dice e non la salva", F<TextBlock>("KeyText").Text == "Chiave di Claude non valida" && !ai.HasKey("claude") && F<Grid>("KeyVerdict").IsVisible && F<Grid>("KeyVerdict").Children.Count == 3); Check("la chiave sta nella barra, senza strisce sotto", h.X == BarH);
+            F<PasswordBox>("KeyBox").Password = "sk-ant-buona"; Check("scrivendo la X se ne va", !F<Grid>("KeyVerdict").IsVisible); Shot("k3-riconosciuta", 420); SaveKey(); await Until(delegate { return ai.HasKey("claude"); }, 4000); await Task.Delay(600); Shot("k4-spunta", 420); Check("chiave buona: spunta", enteringKey && F<Grid>("KeyVerdict").IsVisible && F<Grid>("KeyVerdict").Children.Count == 2); await Until(delegate { return service != null; }, 4000);
+            Check("chiave buona: Claude e' pronto", service.Id == "claude" && model == "claude-opus-5-6" && !enteringKey);
+            await Task.Delay(500); Check("chat vuota: solo la barra", h.X == BarH); Shot("3-vuota", 420);
+            AskAi("Perché il cielo è blu?"); await Task.Delay(600); Shot("4-attesa", 420); double during = h.X; Check("mentre risponde non si allunga", asking != null && during == BarH);
+            await Until(delegate { return asking == null; }, 6000); await Task.Delay(700); Shot("5-risposta", 420); Check("a risposta completa si allunga", talk.Count == 1 && !talk[0].Failed && h.X == ChatHeight && h.X > BarH + 60); log.AppendLine("altezza: " + h.X.ToString("0"));
+            AskAi("lunga"); double keep = h.X; await Task.Delay(500); Check("alla seconda domanda resta com'e'", h.X == keep); await Until(delegate { return asking == null; }, 6000); await Task.Delay(700); Shot("6-lunga", 420);
+            Check("il server ha accettato la conversazione intatta", talk.Count == 2 && !talk[1].Failed); if (talk[1].Failed) log.AppendLine(talk[1].Answer); Check("non cresce oltre il limite", h.X <= BarH + ChatMax + 16);
+            AskAi("credito"); await Until(delegate { return asking == null; }, 5000); await Task.Delay(500); Check("credito finito: lo dice chiaro", talk[2].Failed && talk[2].Answer == "Credito di Claude finito"); Shot("7-errore", 420);
+            Choose(true); await Task.Delay(700); Shot("p1-scelta", 420); Check("il selettore sta dentro la barra", choosing && h.X == BarH + PickH && picks.Count == 3 && picks[pickAt] == "claude-opus-5-6");
+            F<TextBox>("ChatBox").Text = "son"; await Task.Delay(300); Shot("p2-filtro", 420); Check("scrivendo si filtra", picks.Count == 1 && picks[0] == "claude-sonnet-5-6");
+            F<TextBox>("ChatBox").Text = ""; Look(Service.Get("lmstudio")); await Until(delegate { return picks.Count > 0; }, 4000); await Task.Delay(300); Shot("p3-locale", 420); Check("si passa ai modelli sul PC", picks.Count == 1 && picks[0] == "gemma-finta");
+            Choose(false); Check("chiudendo il selettore niente pancia vuota: sfuma", F<Grid>("Brains").IsVisible && F<ScrollViewer>("ChatScroll").IsVisible); await Task.Delay(500); Check("poi non resta nulla sotto", !F<Grid>("Brains").IsVisible); Choose(true); Look(Service.Get("lmstudio")); await Task.Delay(400);
+            Take("gemma-finta"); await Until(delegate { return !animating; }, 1500); await Task.Delay(60); log.AppendLine("altezza dopo la scelta: " + h.X + " / " + ChatHeight + " " + choosing + " " + service.Id); Check("scelto, si torna alla conversazione", !choosing && service.Id == "lmstudio" && F<ScrollViewer>("ChatScroll").Visibility == Visibility.Visible && h.X == ChatHeight);
+             AskAi("ciao"); await Until(delegate { return asking == null; }, 6000); Check("si cambia modello a meta' conversazione", talk[3].Answer == "Ciao dal PC"); if (talk[3].Failed) log.AppendLine(talk[3].Answer);
+            AskAi("lenta"); await Task.Delay(300); StopAsking(); await Until(delegate { return asking == null; }, 2000); Check("Esc ferma e ridà la domanda", asking == null && talk.Count == 4 && F<TextBox>("ChatBox").Text == "lenta");
+            F<TextBox>("ChatBox").Text = ""; AskAi("lenta"); await Task.Delay(200); StopChat(true); await Task.Delay(900); Shot("8-sotto"); Check("chiusa, si vede che sta rispondendo", leftAct == "ai" && F<TextBlock>("CText").Text == "Sta rispondendo");
+            await Until(delegate { return asking == null; }, 6000); await Task.Delay(500); Shot("9-pronta"); Check("e poi che la risposta e' pronta", unread && F<TextBlock>("CText").Text == "Risposta pronta" && PageHere(new Point(360, 5)) == "Ai");
+            StartChat(); Check("aprendola non e' piu' da leggere", !unread); await Task.Delay(700); NewTalk(); await Task.Delay(60); Check("svuotando, il testo sfuma con la pillola", F<ScrollViewer>("ChatScroll").IsVisible && h.X > BarH + 20); await Task.Delay(500); Check("nuova conversazione: torna solo la barra", talk.Count == 0 && h.Target == BarH);
+        }
+        StopChat(true); await Task.Delay(900); Check("chiusa la chat la notch torna com'era", !open && host.Height == 280 && h.X == 30);
+
+    }
+
+    bool Only(string name) { return Array.TrueForAll(new[] { "ChatSetup", "ChatScroll", "Brains" }, delegate(string n) { return F<FrameworkElement>(n).IsVisible == (n == name); }); }
+
+    // Si parte con un modello gia' scelto, come nell'uso di tutti i giorni
+    async Task TestReady()
+    {
+        cursor = delegate { return new Point(0, 270); };
+        service = Service.Get("gemini"); model = "gemini-3.8-flash"; modelLists["gemini"] = new System.Collections.Generic.List<string> { "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.8-flash-lite", "gemini-3.1-pro" }; ai.SetKey("gemini", "finta"); RefreshAi();
+        StartChat(); await Task.Delay(700); Shot("v1-barra", 420); Check("modello gia' scelto: solo la barra", Only(null));
+        Choose(true); await Task.Delay(700); Shot("v2-selettore", 420); Check("nel selettore si vede solo il selettore", Only("Brains"));
+        Choose(false); Choose(true); Choose(false); Choose(true); await Task.Delay(700); Check("anche aprendo e chiudendo in fretta", Only("Brains") && F<Grid>("Brains").Opacity > .9);
+        Take("gemini-3.1-pro"); await Task.Delay(700); Check("scelto: di nuovo solo la barra", Only(null));
+        talk.Add(new Turn { Question = "Ciao", Answer = "Ciao a te" }); AddTurn(talk[0]); RefreshAi(); Retarget(); await Task.Delay(700); Shot("v3-risposta", 420); Check("con una risposta si vede solo quella", Only("ChatScroll"));
+        Choose(true); await Task.Delay(700); Shot("v4-selettore-con-risposta", 420); Check("selettore sopra la conversazione: solo il selettore", Only("Brains"));
+        Choose(false); EnterKey(true); await Task.Delay(700); Check("chiave: solo la barra", Only(null)); EnterKey(false); await Task.Delay(700); Check("tornando indietro la risposta c'e' ancora", Only("ChatScroll"));
+        StopChat(true); await Task.Delay(700); StartChat(); await Task.Delay(700); Check("chiusa e riaperta: solo la risposta", Only("ChatScroll"));
+        Choose(true); Look(service); F<TextBlock>("DropKey").RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent }); await Task.Delay(700); Shot("v5-chiave-tolta", 420); Check("tolta la chiave: solo la prima scelta", Only("ChatSetup") && h.X == ChatHeight);
+        StopChat(true); await Task.Delay(800);
+    }
+
+    // AI sul testo selezionato, con i servizi finti
+    async Task TestEdit()
+    {
+        cursor = delegate { return new Point(0, 270); }; var fake = Environment.GetEnvironmentVariable("DROPLET_FINTI"); if (fake == null) return; // servono i servizi finti
+        Check("i bordi della selezione restano", Ai.Fit("  ciao\r\n", "<testo>\nUno\nDue\n</testo>") == "  Uno\r\nDue\r\n" && Ai.Fit("x", "```\nUno\n```") == "Uno");
+        Service.Get("claude").Url = fake + "/claude/v1"; ai.SetKey("claude", "sk-ant-buona"); service = Service.Get("claude"); model = "claude-opus-5-6"; modelLists["claude"] = new System.Collections.Generic.List<string> { model, "claude-sonnet-5-6" }; talk.Add(new Turn { Question = "Prima", Answer = "Una chat già aperta" }); AddTurn(talk[0]); F<TextBox>("ChatBox").Text = "bozza mia"; RefreshAi();
+        StartEdit("ciao marco, volevo dirti che domani nn riesco a venire perche ho un inpegno. facciamo giovedi?", IntPtr.Zero, false); await Task.Delay(700); Shot("e1-scelta", 420);
+        Check("si vedono solo le azioni", OnlyEdit() && h.X == ChatHeight && F<TextBox>("ChatBox").Text == "" && passJobs.Count == 3); double before = h.X;
+        EnterEdit(""); await Task.Delay(500); Shot("e2-attesa", 420); Check("mentre lavora non cambia misura", passing != null && h.X == before && F<TextBlock>("ChatGhost").Text == "Correggo…");
+        await Until(delegate { return passing == null; }, 5000); await Task.Delay(700); Shot("e3-corretto", 420); Check("risultato con Sostituisci per primo", passResult != null && passResult.StartsWith("Ciao Marco") && ((TextBlock)((Button)F<StackPanel>("PassEnd").Children[0]).Content).Text == "Sostituisci" && h.X == ChatHeight);
+        double tall = h.X; EnterEdit("più corto"); await Until(delegate { return passing == null; }, 5000); await Task.Delay(500); Check("si puo' cambiare ancora, partendo dal risultato", passResult == "Domani non riesco. Giovedì?"); Check("testo piu' corto: la pillola si accorcia, niente pancia", h.X == ChatHeight && h.X < tall - 15); Shot("e4-ancora", 420);
+        Choose(true); await Task.Delay(600); Shot("e5-selettore", 420); Check("da qui si cambia anche modello", F<Grid>("Brains").IsVisible && !F<StackPanel>("Passage").IsVisible); Choose(false); await Task.Delay(500); Check("e il risultato resta", OnlyEdit());
+        PutPassage(); await Task.Delay(1000); Shot("e6-fatto"); Check("sostituito: check e notch chiusa", !chatting && !open && passage == null && ShotOn && note == "Sostituito"); Check("la chat e la tua bozza sono intatte", talk.Count == 1 && F<TextBox>("ChatBox").Text == "bozza mia"); await Task.Delay(2200);
+        StartEdit("testo da un terminale", IntPtr.Zero, true); RunEdit(Jobs[2]); await Until(delegate { return passing == null && passResult != null; }, 5000); await Task.Delay(500); Shot("e7-terminale", 420); Check("da un terminale si puo' solo copiare", passPut.Visibility == Visibility.Collapsed); StopChat(true); await Task.Delay(700);
+        StartEdit("credito", IntPtr.Zero, false); Translate("Inglese"); await Until(delegate { return passing == null; }, 5000); await Task.Delay(500); Shot("e8-errore", 420); Check("errore: lo dice e si riprova", passError == "Credito di Claude finito" && passResult == null && passJobs[0].IsVisible); StopChat(true); await Task.Delay(700);
+        StartEdit("tagliato", IntPtr.Zero, false); RunEdit(Jobs[0]); await Until(delegate { return passing == null; }, 5000); Check("un risultato a meta' non sostituisce", passResult == null && passError != null && passError.StartsWith("Troppo lungo")); StopChat(true); await Task.Delay(700);
+        StartEdit("ciao marco", IntPtr.Zero, false); RunEdit(Jobs[0]); await Task.Delay(200); StopChat(true); await Task.Delay(2500); Check("chiusa a meta': nessun effetto in ritardo", passage == null && passing == null && !chatting && !ShotOn);
+        StartChat(); await Task.Delay(700); Check("la chat normale torna normale", Only("ChatScroll") && !F<StackPanel>("Passage").IsVisible && F<TextBlock>("PassSnip") != null); StopChat(true); await Task.Delay(800); Check("poi tutto fermo", !animating && h.X == 30);
+    }
+    async Task TestTongues()
+    {
+        cursor = delegate { return new Point(0, 270); }; var fake = Environment.GetEnvironmentVariable("DROPLET_FINTI"); if (fake == null) return;
+        int n = 0; var two = new DoubleCtrl(delegate { n++; }); Action<int, long> tap = delegate(int k, long t) { two.Key(k, false, t); two.Key(k, true, t + 60); };
+        tap(0x11, 1000); tap(0x11, 1200); Check("Ctrl due volte scatta", n == 1); tap(0x11, 1400); Check("la terza non scatta di nuovo", n == 1);
+        tap(0x11, 5000); tap(0x11, 5900); Check("due Ctrl lontani no", n == 1); two.Key(0x11, false, 9000); two.Key(0x43, false, 9050); two.Key(0x43, true, 9080); two.Key(0x11, true, 9100); two.Key(0x11, false, 9200); two.Key(0x43, false, 9250); two.Key(0x43, true, 9280); two.Key(0x11, true, 9300); Check("Ctrl+C Ctrl+C no", n == 1);
+        two.Key(0x11, false, 20000); two.Key(0x12, false, 20001); two.Key(0x11, true, 20050); two.Key(0x12, true, 20051); two.Key(0x11, false, 20150); two.Key(0x12, false, 20151); two.Key(0x11, true, 20200); Check("AltGr due volte no", n == 1); two.Key(0x11, false, 30000); two.Key(0x11, true, 30900); tap(0x11, 31000); Check("Ctrl tenuto premuto no", n == 1);
+        Service.Get("claude").Url = fake + "/claude/v1"; ai.SetKey("claude", "sk-ant-buona"); service = Service.Get("claude"); model = "claude-opus-5-6"; RefreshAi();
+        SelectPage("Ai"); cursor = delegate { return new Point(360, 5); }; SetOpen(true); await Task.Delay(800); Shot("l0-sezione"); cursor = delegate { return new Point(0, 270); }; SetOpen(false); await Task.Delay(600);
+        StartEdit("Ciao Marco, domani non riesco. Facciamo giovedì?", IntPtr.Zero, false); passAt = 1; EnterEdit(""); await Task.Delay(700); Shot("l1-lingue", 420); Check("tante lingue", passLang && langs.Count >= 60 && langs[0] == "Inglese" && h.X == ChatHeight && F<ScrollViewer>("LangScroll").IsVisible && !F<StackPanel>("PassJobs").IsVisible); double tall = h.X;
+        F<TextBox>("ChatBox").Text = "gi"; await Task.Delay(700); Shot("l2-filtro", 420); Check("scrivendo si filtra e sotto non resta vuoto", langs.Count == 1 && langs[0] == "Giapponese" && h.X == ChatHeight && h.X < tall - 100);
+        F<TextBox>("ChatBox").Text = "napoletano"; await Task.Delay(200); Shot("l3-altra", 420); Check("una lingua che non c'e' si scrive e basta", langs.Count == 1 && langs[0] == "Napoletano");
+        F<TextBox>("ChatBox").Text = "arab"; Translate(langs[0]); await Task.Delay(300); Shot("l4-attesa", 420); Check("dice in che lingua", F<TextBlock>("ChatGhost").Text == "Traduco in arabo…"); await Until(delegate { return passing == null; }, 5000); await Task.Delay(600); Shot("l5-arabo", 420); Check("arabo da destra a sinistra", passResult != null && F<TextBlock>("PassText").FlowDirection == FlowDirection.RightToLeft && h.X == ChatHeight); StopChat(true); await Task.Delay(700);
+        StartEdit("Ciao Marco", IntPtr.Zero, false); Languages(true); Check("l'ultima usata e' la prima", langs[0] == "Arabo" && langs[1] == "Inglese"); Languages(false); await Task.Delay(500); Check("Esc torna alle azioni", !passLang && F<StackPanel>("PassJobs").IsVisible && h.X == ChatHeight); StopChat(true); await Task.Delay(700);
+        // Gemini: rifiuta un livello di ragionamento, inciampa una volta, oppure non risponde mai
+        var g = Service.Get("gemini"); g.Url = fake + "/gem"; ai.SetKey("gemini", "finta");
+        Check("Gemini: se rifiuta il livello minimo si adatta", await ai.Edit(g, "gemini-flash-latest", "ciao marco", "Correggi", System.Threading.CancellationToken.None) == "Ok low");
+        Check("Gemini sovraccarico: riprova da solo", await ai.Edit(g, "gemini-flash-latest", "inciampa", "Correggi", System.Threading.CancellationToken.None) == "Ok low");
+        Ai.Patience = 2500; string why = null; var sw = System.Diagnostics.Stopwatch.StartNew(); try { await ai.Edit(g, "gemini-flash-latest", "muto", "Correggi", System.Threading.CancellationToken.None); } catch (AiError e) { why = e.Message; } Check("Gemini muto: non aspetta in eterno, " + why, why != null && why.Contains("in tempo") && sw.ElapsedMilliseconds < 4000); Ai.Patience = 60000;
+    }
+    bool OnlyEdit() { return Only(null) && F<StackPanel>("Passage").IsVisible && F<StackPanel>("Passage").Opacity > .9; }
+
+    void HwndSource_(Action<int, IntPtr> see) { System.Windows.Interop.HwndSource.FromHwnd(hwnd).AddHook(delegate(IntPtr a, int msg, IntPtr w1, IntPtr lp, ref bool done) { see(msg, lp); return IntPtr.Zero; }); }
+
+    // Dal vero: una finestra di un altro programma, testo selezionato, sostituito
+    async Task TestEditLive()
+    {
+        var fake = Environment.GetEnvironmentVariable("DROPLET_FINTI"); string title = Environment.GetEnvironmentVariable("DROPLET_FINESTRA"); if (fake == null || title == null) return;
+        cursor = delegate { return new Point(0, 270); }; Service.Get("claude").Url = fake + "/claude/v1"; ai.SetKey("claude", "sk-ant-buona"); service = Service.Get("claude"); model = "claude-opus-5-6"; RefreshAi();
+        Func<string> front = delegate { return Front.Title(Native.GetForegroundWindow()); };
+        await Until(delegate { return front().StartsWith(title); }, 12000); if (!front().StartsWith(title)) { log.AppendLine("SALTATA: la finestra di prova non e' davanti"); return; }
+        await Task.Delay(1500); var was = Keep(); PutClip(new Clip { Text = "i miei appunti" }); await Task.Delay(300);
+        twice = new DoubleCtrl(delegate { if (!grabbing) EditKeyPressed(); }); HwndSource_(delegate(int msg, IntPtr lp) { if (msg == 0x00FF) twice.Read(lp); }); twice.Set(hwnd, true); Check("ascolta la tastiera", twice.On);
+        for (int i = 0; i < 2; i++) { keybd_event(0x11, 0, 0, UIntPtr.Zero); await Task.Delay(50); keybd_event(0x11, 0, 2, UIntPtr.Zero); await Task.Delay(90); }
+        await Until(delegate { return passage != null; }, 4000); Check("testo selezionato letto: " + passage, passage != null && passage.StartsWith("ciao marco"));
+        Check("appunti rimessi com'erano", Clipboard.GetText() == "i miei appunti");
+        await Task.Delay(400); if (passage != null) { EnterEdit(""); await Until(delegate { return passing == null && passResult != null; }, 6000); PutPassage(); }
+        log.AppendLine("avviso: " + note + ", davanti: " + front() + ", passi: " + passSteps); await Until(delegate { return front().Contains("Ciao Marco"); }, 4000); Check("sostituito nell'altra finestra: " + front(), front().Contains("Ciao Marco") && !front().Contains("ciao marco"));
+        await Task.Delay(1500); Check("appunti ancora com'erano", Clipboard.GetText() == "i miei appunti"); Restore(was);
+    }
+
+    // Agenti: diari finti con la stessa forma di quelli veri
+    async Task TestAgents()
+    {
+        var far = new Point(0, 270); cursor = delegate { return far; };
+        var home = Path_(testDir, "casa"); var cl = Path_(home, ".claude\\projects\\prova"); var cx = Path_(home, ".codex\\sessions\\2026"); Directory.CreateDirectory(cl); Directory.CreateDirectory(cx);
+        string now = DateTime.UtcNow.AddSeconds(-130).ToString("o"), f1 = Path_(cl, "a.jsonl"), f2 = Path_(cx, "b.jsonl"); Agent last = null;
+        Action<string, string> say = delegate(string f, string l) { using (var s = new FileStream(f, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) { var b = System.Text.Encoding.UTF8.GetBytes(l + "\n"); s.Write(b, 0, b.Length); } };
+        using (new Agents(home, delegate(Agent[] a, Agent e) { Dispatcher.BeginInvoke(new Action(delegate { if (e != null) last = e; ShowAgents(a, e); })); }))
+        {
+            frontName = "explorer"; frontWindow = Native.GetForegroundWindow();
+            say(f1, "{\"type\":\"user\",\"timestamp\":\"" + now + "\",\"entrypoint\":\"claude-desktop\",\"message\":{\"role\":\"user\",\"content\":\"fai una cosa\"}}"); await Until(delegate { return working.Length == 1; }, 3000);
+            Check("Claude al lavoro", working.Length == 1 && working[0].Doing == "Sta pensando");
+            say(f1, "{\"type\":\"assistant\",\"timestamp\":\"" + now + "\",\"message\":{\"role\":\"assistant\",\"stop_reason\":\"tool_use\",\"content\":[{\"type\":\"tool_use\",\"name\":\"Edit\",\"input\":{\"file_path\":\"C:\\\\x\\\\Droplet.cs\"}}]}}"); await Until(delegate { return working.Length == 1 && working[0].Doing.StartsWith("Mod"); }, 3000);
+            await Task.Delay(700); Shot("a-agente"); Check("dice quale file modifica", F<TextBlock>("CSide").Text == "Modifica Droplet.cs" && F<TextBlock>("CText").Text.StartsWith("2:"));
+            playing = true; RefreshMusic(); RefreshCompact(); await Task.Delay(1300); Shot("m1-musica-e-ai"); Check("con la musica: la musica resta nella pillola, l'AI si stacca", leftAct == "music" && rightAct == "music" && bubbles[0].Activity == "agent" && bubbles[0].Position > 30 && bubbles[1].Position == 0);
+            StartTimer(TimeSpan.FromMinutes(5)); await Task.Delay(900); Check("con il timer: musica e timer nella pillola, AI fuori", leftAct == "music" && rightAct == "timer" && bubbles[0].Activity == "agent"); StopTimer(); playing = false; RefreshMusic(); RefreshCompact(); await Task.Delay(1500); Check("finita la musica l'AI torna nella pillola", leftAct == "agent" && bubbles[0].Position == 0);
+            SelectPage("Ai"); cursor = delegate { return new Point(360, 5); }; SetOpen(true); await Task.Delay(800); Shot("b-sezione"); cursor = delegate { return far; }; SetOpen(false); await Task.Delay(500);
+            say(f1, "{\"type\":\"assistant\",\"timestamp\":\"" + now + "\",\"message\":{\"role\":\"assistant\",\"stop_reason\":\"tool_use\",\"content\":[{\"type\":\"tool_use\",\"name\":\"AskUserQuestion\",\"input\":{}}]}}"); await Until(delegate { return working.Length == 1 && working[0].Waiting; }, 3000); await Task.Delay(400); Shot("c-aspetta"); Check("se ti fa una domanda lo vedi", F<TextBlock>("CText").Text == "Ti aspetta");
+            say(f2, "{\"timestamp\":\"" + now + "\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}"); await Until(delegate { return working.Length == 2; }, 3000); Check("anche Codex, insieme", working.Length == 2);
+            say(f2, "{\"timestamp\":\"" + now + "\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\"}}"); await Until(delegate { return last != null; }, 3000); Check("Codex ha finito", last != null && last.Kind == "codex");
+            frontName = "claude"; agentInFront = AgentFront(working[0]); RefreshCompact(); Check("con Claude davanti non lo ripete", Busy == null); agentInFront = false; frontName = "explorer"; await Task.Delay(2600);
+            last = null; say(f1, "{\"type\":\"assistant\",\"timestamp\":\"" + now + "\",\"message\":{\"role\":\"assistant\",\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"fatto\"}]}}"); await Until(delegate { return last != null; }, 3000); await Task.Delay(600); Shot("d-finito"); Check("Claude ha finito", working.Length == 0 && ShotOn && note == "Claude ha finito");
+            say(f1, "{\"type\":\"user\",\"timestamp\":\"" + now + "\",\"isCompactSummary\":true,\"isVisibleInTranscriptOnly\":true,\"message\":{\"role\":\"user\",\"content\":\"This session is being continued\"}}"); say(f1, "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"<command-name>/compact</command-name>\"}}"); await Task.Delay(1500); Check("compattare la conversazione non e' lavoro", working.Length == 0);
+        }
+        await Task.Delay(2600); Check("poi tutto fermo", !HasActivity && !animating && !second.IsEnabled);
     }
 }

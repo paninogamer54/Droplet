@@ -1,0 +1,341 @@
+// L'AI sul testo selezionato: lo legge da qualsiasi app, lo corregge, traduce o riassume, e lo rimette al suo posto.
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+partial class NotchWindow
+{
+    class Job { public string Name, Doing, How; public bool Copy; }
+    static readonly Job[] Jobs =
+    {
+        new Job { Name = "Correggi", Doing = "Correggo…", How = "Correggi ortografia, grammatica e punteggiatura. Non cambiare lo stile né il significato, e non aggiungere nulla." },
+        new Job { Name = "Traduci", Doing = "Traduco…" },
+        new Job { Name = "Riassumi", Doing = "Riassumo…", How = "Riassumi il testo in poche frasi chiare, nella sua stessa lingua.", Copy = true }
+    };
+    static readonly string[] Tongues =
+    {
+        "Inglese", "Italiano", "Spagnolo", "Francese", "Tedesco", "Portoghese", "Portoghese brasiliano", "Russo", "Ucraino", "Cinese", "Cinese tradizionale", "Giapponese", "Coreano", "Arabo", "Hindi", "Turco", "Polacco", "Olandese", "Rumeno", "Greco",
+        "Albanese", "Armeno", "Azero", "Basco", "Bengalese", "Bielorusso", "Bosniaco", "Bulgaro", "Catalano", "Ceco", "Croato", "Danese", "Ebraico", "Esperanto", "Estone", "Filippino", "Finlandese", "Gallese", "Georgiano", "Indonesiano", "Irlandese", "Islandese", "Kazako", "Latino", "Lettone", "Lituano", "Macedone", "Malese", "Maltese", "Mongolo", "Norvegese", "Persiano", "Punjabi", "Serbo", "Slovacco", "Sloveno", "Svedese", "Swahili", "Tamil", "Thailandese", "Ungherese", "Urdu", "Vietnamita"
+    };
+    bool passLang; int langAt; readonly List<string> langs = new List<string>();
+    const int MaxPassage = 20000;
+    readonly Shortcut editKey = new Shortcut(6, "RWU"); // solo per chi la preferisce: su alcune tastiere Ctrl+Alt+lettera scrive un simbolo
+    DoubleCtrl twice;
+    // Ctrl due volte, oppure Ctrl+Alt+R, oppure niente
+    void LoadEditKey()
+    {
+        if (twice == null) twice = new DoubleCtrl(delegate { if (!grabbing && !fullscreen) EditKeyPressed(); });
+        var p = prefs["scorciatoia.testi"]; twice.Set(hwnd, p == null || p == "doppio");
+        editKey.Set(99); if (p != null && p.StartsWith("Ctrl+")) editKey.Load(p);
+    }
+    void NextEditKey() { var p = prefs["scorciatoia.testi"]; prefs["scorciatoia.testi"] = p == null || p == "doppio" ? "Ctrl+Alt+R" : p == "no" ? "doppio" : "no"; LoadEditKey(); }
+    string EditKeyLabel { get { var p = prefs["scorciatoia.testi"]; return p == null || p == "doppio" ? "Ctrl due volte" : editKey.Label(p); } }
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
+
+    string passage, passResult, passError, passDoing, passDraft; // passage: il testo selezionato, null = chat normale
+    bool passCopy, passOnlyCopy, grabbing; IntPtr passFrom; int passAt; CancellationTokenSource passing;
+    readonly List<Button> passJobs = new List<Button>(); Button passPut, passTake;
+
+    void BuildEdit()
+    {
+        F<ScrollViewer>("LangScroll").PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; var v = (ScrollViewer)s; v.ScrollToVerticalOffset(v.VerticalOffset - e.Delta * .5); };
+        F<ScrollViewer>("LangScroll").ScrollChanged += delegate(object s, ScrollChangedEventArgs e) { var v = (ScrollViewer)s; bool more = v.ScrollableHeight - v.VerticalOffset > 2; if (more != (v.OpacityMask != null)) v.OpacityMask = more ? below : null; };
+        F<Button>("AiText").Click += delegate { EditKeyPressed(); };
+        for (int i = 0; i < Jobs.Length; i++)
+        {
+            var job = Jobs[i]; int n = i; var b = PassButton(job.Name, 140); b.Margin = new Thickness(i == 0 ? 0 : 8, 0, 0, 0);
+            b.Click += delegate { passAt = n; if (job.Name == "Traduci") Languages(true); else RunEdit(job); };
+            b.MouseEnter += delegate { if (passing == null) { passAt = n; DrawEdit(); } };
+            passJobs.Add(b); F<StackPanel>("PassJobs").Children.Add(b);
+        }
+        passPut = PassButton("Sostituisci", 140); passPut.Click += delegate { PutPassage(); };
+        passTake = PassButton("Copia", 140); passTake.Click += delegate { TakePassage(); };
+        F<StackPanel>("PassEnd").Children.Add(passPut); F<StackPanel>("PassEnd").Children.Add(passTake);
+        F<ScrollViewer>("PassScroll").ScrollChanged += delegate(object s, ScrollChangedEventArgs e) { var v = (ScrollViewer)s; bool more = v.ScrollableHeight - v.VerticalOffset > 2; if (more != (v.OpacityMask != null)) v.OpacityMask = more ? below : null; };
+        F<ScrollViewer>("PassScroll").PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; var v = (ScrollViewer)s; v.ScrollToVerticalOffset(v.VerticalOffset - e.Delta * .5); };
+    }
+    Button PassButton(string text, double width)
+    {
+        return new Button { Style = (Style)host.FindResource("Soft"), Width = width, Height = 40, Focusable = false, Content = new TextBlock { Text = text, FontSize = 13, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center } };
+    }
+
+    double EditHeight { get { var p = F<StackPanel>("Passage"); DrawEdit(); p.UpdateLayout(); p.Measure(new Size(452, double.PositiveInfinity)); return BarH + p.DesiredSize.Height + 14; } }
+
+    void DrawEdit()
+    {
+        if (passage == null) return; // mentre si chiude resta com'era
+        bool done = passResult != null, wait = passing != null;
+        var snip = F<TextBlock>("PassSnip"); snip.Visibility = done && passError == null || passLang ? Visibility.Collapsed : Visibility.Visible;
+        snip.Text = passError ?? "“" + System.Text.RegularExpressions.Regex.Replace(passage.Trim(), @"\s+", " ") + "”";
+        snip.Foreground = new SolidColorBrush(passError != null ? Coral : Dim);
+        F<ScrollViewer>("LangScroll").Visibility = passLang ? Visibility.Visible : Visibility.Collapsed;
+        F<StackPanel>("PassJobs").Visibility = done || passLang ? Visibility.Collapsed : Visibility.Visible;
+        F<ScrollViewer>("PassScroll").Visibility = F<StackPanel>("PassEnd").Visibility = done ? Visibility.Visible : Visibility.Collapsed;
+        if (done) { var t = F<TextBlock>("PassText"); t.Text = passResult.Trim(); t.FlowDirection = System.Text.RegularExpressions.Regex.IsMatch(t.Text, @"^\P{L}*[\u0590-\u08FF]") ? FlowDirection.RightToLeft : FlowDirection.LeftToRight; }
+        for (int i = 0; i < passJobs.Count; i++) Lit(passJobs[i], i == passAt, wait && i != passAt);
+        passPut.Visibility = passOnlyCopy ? Visibility.Collapsed : Visibility.Visible;
+        bool copy = passCopy || passOnlyCopy;
+        // Il primo pulsante e' quello che fa Invio
+        var end = F<StackPanel>("PassEnd"); var first = copy ? passTake : passPut;
+        if (end.Children[0] != first) { end.Children.Remove(first); end.Children.Insert(0, first); }
+        passPut.Margin = new Thickness(copy ? 8 : 0, 0, 0, 0); passTake.Margin = new Thickness(copy ? 0 : 8, 0, 0, 0);
+        Lit(passPut, !copy, wait); Lit(passTake, copy, wait);
+        F<ScrollViewer>("PassScroll").Opacity = wait ? .45 : 1;
+    }
+    void Lit(Button b, bool on, bool dim)
+    {
+        b.Background = on ? new SolidColorBrush(LagoonDeep) : (Brush)host.FindResource("Card");
+        ((TextBlock)b.Content).Foreground = new SolidColorBrush(on ? Lagoon : Colors.White); b.Opacity = dim ? .4 : 1;
+    }
+
+    // ---------- Lingue ----------
+
+    void Languages(bool on)
+    {
+        if (passing != null) return;
+        passLang = on; langAt = 0; F<TextBox>("ChatBox").Text = "";
+        if (on) { DrawLangs(); F<ScrollViewer>("LangScroll").ScrollToTop(); }
+        RefreshAi(); Retarget();
+        if (testDir == null) F<TextBox>("ChatBox").Focus();
+    }
+
+    // Le ultime usate per prime; scrivendo si filtra. Una lingua che non c'e' si puo' scrivere lo stesso
+    void DrawLangs()
+    {
+        var q = Plain(F<TextBox>("ChatBox").Text.Trim()); langs.Clear();
+        var all = new List<string>((prefs["testi.lingue"] ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries)); foreach (var t in Tongues) if (!all.Contains(t)) all.Add(t);
+        foreach (var t in all) if (Plain(t).StartsWith(q) || Plain(t).Contains(" " + q)) langs.Add(t);
+        bool own = langs.Count == 0; if (own) { var w = F<TextBox>("ChatBox").Text.Trim(); langs.Add(char.ToUpper(w[0]) + w.Substring(1)); }
+        langAt = Math.Max(0, Math.Min(langs.Count - 1, langAt));
+        var list = F<WrapPanel>("LangList"); list.Children.Clear();
+        for (int i = 0; i < langs.Count; i++)
+        {
+            int n = i; var name = langs[i]; var b = Row(32, 11); b.Width = own ? 436 : 145;
+            b.Child = new TextBlock { Text = own ? "Traduci in “" + name + "”" : name, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(11, 0, 6, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            b.MouseEnter += delegate { langAt = n; LightLang(false); };
+            b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; Translate(name); };
+            list.Children.Add(b);
+        }
+        F<ScrollViewer>("LangScroll").Height = Math.Min(5, own ? 1 : (langs.Count + 2) / 3) * 32 + 4; if (chatting) Retarget();
+        LightLang(false);
+    }
+    void LightLang(bool show)
+    {
+        var l = F<WrapPanel>("LangList").Children;
+        for (int i = 0; i < l.Count; i++)
+        {
+            var b = (Border)l[i]; bool on = i == langAt; b.Background = on ? new SolidColorBrush(LagoonDeep) : (Brush)Brushes.Transparent;
+            ((TextBlock)b.Child).Foreground = new SolidColorBrush(on ? Lagoon : Colors.White); if (on && show) b.BringIntoView();
+        }
+    }
+    void Translate(string to)
+    {
+        var used = new List<string>((prefs["testi.lingue"] ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries)); used.Remove(to); used.Insert(0, to); if (used.Count > 3) used.RemoveRange(3, used.Count - 3);
+        prefs["testi.lingue"] = string.Join("|", used.ToArray()); passLang = false;
+        RunEdit(new Job { Doing = "Traduco in " + to.ToLower() + "…", How = "Traduci il testo in questa lingua: " + to + ". Deve suonare naturale per chi la parla, con lo stesso tono dell'originale." });
+    }
+    bool LangKeys(KeyEventArgs e)
+    {
+        int step = e.Key == Key.Down ? 3 : e.Key == Key.Up ? -3 : e.Key == Key.Right || e.Key == Key.Tab ? 1 : e.Key == Key.Left ? -1 : 0;
+        if (e.Key == Key.Escape) Languages(false);
+        else if (e.Key == Key.Enter) Translate(langs[langAt]);
+        else if (step != 0) { if (langAt + step >= 0 && langAt + step < langs.Count) langAt += step; LightLang(true); }
+        else return false;
+        return true;
+    }
+
+    // ---------- Prendere il testo ----------
+
+    // Nei terminali Ctrl+C interrompe il programma in corso, e incollare piu' righe le eseguirebbe
+    static readonly HashSet<string> Terminals = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "WindowsTerminal", "OpenConsole", "conhost", "cmd", "powershell", "pwsh", "mintty", "wezterm-gui", "alacritty", "putty", "kitty", "Tabby", "Hyper", "wsl", "bash" };
+    static readonly HashSet<string> Mixed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Code", "Code - Insiders", "Cursor", "Windsurf", "VSCodium" }; // editor con un terminale dentro
+
+    async void EditKeyPressed()
+    {
+        if (chatting && passage != null) { StopChat(true); return; }
+        if (chatting || searching || capturing || countdown > 0 || grabbing) return;
+        var from = Native.GetForegroundWindow(); if (from == IntPtr.Zero || from == hwnd) return;
+        string app, id; Front.Describe(from, out app, out id);
+        bool terminal = Terminals.Contains(app ?? ""); string why = "Seleziona prima un testo", text = null;
+        grabbing = true;
+        try
+        {
+            if (await KeysUp() && Native.GetForegroundWindow() == from)
+            {
+                var old = Keep(); uint seq = GetClipboardSequenceNumber();
+                Press(terminal || Mixed.Contains(app ?? "") ? 0x2D : 0x43);
+                for (int i = 0; i < 35 && GetClipboardSequenceNumber() == seq; i++) await Task.Delay(20);
+                if (GetClipboardSequenceNumber() != seq)
+                {
+                    await Task.Delay(40);
+                    for (int i = 0; i < 6; i++)
+                        try
+                        {
+                            var d = Clipboard.GetDataObject();
+                            if (d != null && Private(d)) why = "È un testo protetto";
+                            else if (d != null && d.GetDataPresent(DataFormats.UnicodeText)) text = d.GetData(DataFormats.UnicodeText) as string;
+                            break;
+                        }
+                        catch { }
+                    Restore(old);
+                    await Task.Delay(80); // l'avviso degli appunti arriva dopo: non va ricordato
+                }
+            }
+        }
+        finally { grabbing = false; }
+        if (text != null && Service.LooksLikeKey(text)) { text = null; why = "È una chiave: non la mando"; }
+        if (text != null && text.Length > MaxPassage) { text = null; why = "Troppo lungo: selezionane meno"; }
+        if (string.IsNullOrWhiteSpace(text)) { Fail(why); return; }
+        StartEdit(text, from, terminal);
+    }
+
+    void StartEdit(string text, IntPtr from, bool onlyCopy)
+    {
+        var box = F<TextBox>("ChatBox"); passDraft = box.Text; box.Text = "";
+        passage = text; passResult = passError = null; passFrom = from; passOnlyCopy = onlyCopy; passCopy = passLang = false; passAt = 0;
+        F<ScrollViewer>("PassScroll").ScrollToTop();
+        StartChat();
+        if (!chatting) CloseEdit();
+    }
+    void CloseEdit()
+    {
+        if (passage == null) return;
+        if (passing != null) { passing.Cancel(); passing = null; }
+        passage = null; passLang = false; F<TextBox>("ChatBox").Text = passDraft ?? ""; passDraft = null;
+    }
+
+    // Finche' i tasti della scorciatoia sono premuti, Ctrl+C arriverebbe sbagliato
+    static async Task<bool> KeysUp()
+    {
+        for (int i = 0; i < 80; i++)
+        {
+            bool down = false; foreach (var k in new[] { 0x10, 0x11, 0x12, 0x5B, 0x5C, 0x0D, 1, 'R', 'W', 'U' }) down |= (GetAsyncKeyState(k) & 0x8000) != 0;
+            if (!down) return true;
+            await Task.Delay(25);
+        }
+        return false;
+    }
+    static void Press(int key)
+    {
+        int ext = key == 0x2D ? 1 : 0;
+        keybd_event(0x11, 0, 0, UIntPtr.Zero); keybd_event((byte)key, 0, ext, UIntPtr.Zero);
+        keybd_event((byte)key, 0, ext | 2, UIntPtr.Zero); keybd_event(0x11, 0, 2, UIntPtr.Zero);
+    }
+
+    // Gli appunti tornano com'erano, compreso l'eventuale "non ricordarmi" dei gestori di password
+    static readonly string[] Formats = { DataFormats.UnicodeText, DataFormats.Html, DataFormats.Rtf, DataFormats.FileDrop, DataFormats.Dib, "PNG", "Preferred DropEffect", "ExcludeClipboardContentFromMonitorProcessing", "Clipboard Viewer Ignore", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard" };
+    static DataObject KeepNow()
+    {
+        var d = Clipboard.GetDataObject(); if (d == null) return null;
+        var o = new DataObject(); bool any = false;
+        foreach (var f in Formats)
+            try { if (d.GetDataPresent(f, false)) { var v = d.GetData(f, false); if (v != null) { o.SetData(f, v, false); any = true; } } } catch { }
+        return any ? o : null;
+    }
+    static DataObject Keep() { for (int i = 0; i < 4; i++) try { return KeepNow(); } catch { Thread.Sleep(25); } return null; }
+    void Restore(DataObject old)
+    {
+        for (int i = 0; i < 6; i++)
+            try { if (old == null) Clipboard.Clear(); else Clipboard.SetDataObject(old, true); ownCopy = GetClipboardSequenceNumber(); return; }
+            catch { Thread.Sleep(30); }
+    }
+
+    // ---------- Farlo elaborare ----------
+
+    async void RunEdit(Job job)
+    {
+        if (passage == null || passing != null || service == null) return;
+        var me = passing = new CancellationTokenSource(); passDoing = job.Doing; passError = null;
+        passLang = false; F<TextBox>("ChatBox").Text = ""; RefreshAi(); Retarget(); Patience(me);
+        var s = service; var m = model; var source = passResult ?? passage; string result = null, error = null;
+        try
+        {
+            result = await Task.Run(async delegate
+            {
+                if (s.Local && !await ai.Awake(s, me.Token)) throw new AiError(s.Name + " non risponde: aprilo e riprova");
+                return await ai.Edit(s, m, source, job.How, me.Token);
+            });
+        }
+        catch (OperationCanceledException) { }
+        catch (AiError e) { error = e.Message; }
+        catch (Exception) { error = "Qualcosa è andato storto, riprova"; }
+        if (passing != me) return; // chiusa o annullata nel frattempo
+        passing = null; passError = error;
+        if (result != null) { passResult = result; passCopy = job.Copy || passCopy; F<ScrollViewer>("PassScroll").ScrollToTop(); }
+        RefreshAi(); Retarget();
+        if (result != null) { var p = F<ScrollViewer>("PassScroll"); p.BeginAnimation(OpacityProperty, null); p.Opacity = 1; }
+    }
+
+    // Se ci mette tanto lo si dice, insieme a come fermarla
+    async void Patience(CancellationTokenSource me)
+    {
+        await Task.Delay(9000);
+        if (passing == me) { passDoing = "Ci sta mettendo un po'… Esc la ferma"; ChatGhost(); }
+        else if (asking == me && passage == null) { slowAnswer = true; ChatGhost(); }
+    }
+    bool slowAnswer;
+
+    // ---------- Usarlo ----------
+
+    void TakePassage()
+    {
+        if (passResult == null || passing != null) return;
+        var t = passResult; bool ok = testDir != null && part != "14" || PutClip(new Clip { Text = t });
+        if (ok && testDir == null) { ownCopy = 0; ClipboardChanged(); } // questo si', si ritrova negli appunti
+        StopChat(true);
+        if (ok) Notice(null, "Copiato", "PenIcon"); else Fail("Appunti occupati, riprova");
+    }
+
+    string passSteps = ""; // per le prove: cosa e' successo rimettendo il testo
+    async void PutPassage()
+    {
+        if (passResult == null || passing != null) return;
+        if (passOnlyCopy) { TakePassage(); return; }
+        var text = passResult; var from = passFrom;
+        await KeysUp(); // un Invio ancora premuto finirebbe nell'altra app, al posto della selezione
+        if (passage == null) return;
+        StopChat(true);
+        if (testDir != null && part != "14") { Notice(null, "Sostituito", "PenIcon"); return; }
+        grabbing = true;
+        try
+        {
+            int tries = 0; for (; tries < 40 && Native.GetForegroundWindow() != from; tries++) await Task.Delay(25);
+            bool there = Native.GetForegroundWindow() == from; passSteps = "tornata dopo " + tries + ": " + there; var old = there ? Keep() : null;
+            if (!PutClip(new Clip { Text = text })) { Fail("Appunti occupati, riprova"); return; }
+            if (!there) { Notice(null, "Copiato, incollalo tu", "PenIcon"); return; }
+            var mine = ownCopy; await Task.Delay(60);
+            Press(0x56);
+            Notice(null, "Sostituito", "PenIcon");
+            await Task.Delay(1000); // le app lente leggono gli appunti con calma
+            if (GetClipboardSequenceNumber() == mine) { Restore(old); await Task.Delay(80); }
+        }
+        finally { grabbing = false; }
+    }
+
+    // Con la casella vuota: frecce per scegliere, Invio per fare. Scrivendo si chiede altro.
+    void EditKeys(KeyEventArgs e)
+    {
+        if (passLang) { if (LangKeys(e)) e.Handled = true; return; }
+        var text = F<TextBox>("ChatBox").Text.Trim(); bool ctrl = Keyboard.Modifiers == ModifierKeys.Control;
+        if (e.Key == Key.Escape) { if (passing != null) { passing.Cancel(); passing = null; RefreshAi(); } else StopChat(true); }
+        else if (e.Key == Key.Enter) EnterEdit(text);
+        else if (text.Length == 0 && passResult == null && passing == null && (e.Key == Key.Left || e.Key == Key.Right || e.Key == Key.Tab)) { passAt = (passAt + (e.Key == Key.Left ? Jobs.Length - 1 : 1)) % Jobs.Length; DrawEdit(); }
+        else if (ctrl && e.Key == Key.C && F<TextBox>("ChatBox").SelectionLength == 0 && passResult != null) TakePassage();
+        else if (passResult != null && (e.Key == Key.PageDown || e.Key == Key.PageUp)) { var v = F<ScrollViewer>("PassScroll"); v.ScrollToVerticalOffset(v.VerticalOffset + (e.Key == Key.PageDown ? 150 : -150)); }
+        else if (!(ctrl && e.Key == Key.N)) return;
+        e.Handled = true;
+    }
+    void EnterEdit(string text)
+    {
+        if (passing != null) return;
+        if (text.Length > 0) RunEdit(new Job { Doing = "Ci penso…", How = text });
+        else if (passResult == null) { if (Jobs[passAt].Name == "Traduci") Languages(true); else RunEdit(Jobs[passAt]); }
+        else if (passCopy) TakePassage(); else PutPassage();
+    }
+}

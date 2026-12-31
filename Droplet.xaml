@@ -47,9 +47,14 @@
     <Geometry x:Key="PlayShape">M4,2.8 A1,1 0 0 1 5.5,1.9 L13.5,7.1 A1,1 0 0 1 13.5,8.9 L5.5,14.1 A1,1 0 0 1 4,13.2 Z</Geometry>
 
     <Geometry x:Key="ClipIcon">F0 M6,1 H10 A1,1 0 0 1 11,2 H12 A1.5,1.5 0 0 1 13.5,3.5 V13.5 A1.5,1.5 0 0 1 12,15 H4 A1.5,1.5 0 0 1 2.5,13.5 V3.5 A1.5,1.5 0 0 1 4,2 H5 A1,1 0 0 1 6,1 Z M5,6 V7.4 H11 V6 Z M5,9.2 V10.6 H9 V9.2 Z</Geometry>
+    <Geometry x:Key="GridIcon">M2.6,1.5 H5.7 A1.1,1.1 0 0 1 6.8,2.6 V5.7 A1.1,1.1 0 0 1 5.7,6.8 H2.6 A1.1,1.1 0 0 1 1.5,5.7 V2.6 A1.1,1.1 0 0 1 2.6,1.5 Z M10.3,1.5 H13.4 A1.1,1.1 0 0 1 14.5,2.6 V5.7 A1.1,1.1 0 0 1 13.4,6.8 H10.3 A1.1,1.1 0 0 1 9.2,5.7 V2.6 A1.1,1.1 0 0 1 10.3,1.5 Z M2.6,9.2 H5.7 A1.1,1.1 0 0 1 6.8,10.3 V13.4 A1.1,1.1 0 0 1 5.7,14.5 H2.6 A1.1,1.1 0 0 1 1.5,13.4 V10.3 A1.1,1.1 0 0 1 2.6,9.2 Z M10.3,9.2 H13.4 A1.1,1.1 0 0 1 14.5,10.3 V13.4 A1.1,1.1 0 0 1 13.4,14.5 H10.3 A1.1,1.1 0 0 1 9.2,13.4 V10.3 A1.1,1.1 0 0 1 10.3,9.2 Z</Geometry>
+    <Geometry x:Key="SparkIcon">M8,0.8 C8.7,4.9 11.1,7.3 15.2,8 C11.1,8.7 8.7,11.1 8,15.2 C7.3,11.1 4.9,8.7 0.8,8 C4.9,7.3 7.3,4.9 8,0.8 Z</Geometry>
+    <Geometry x:Key="ChatIcon">M4,1.8 H12 A2.8,2.8 0 0 1 14.8,4.6 V8.8 A2.8,2.8 0 0 1 12,11.6 H8.2 L4.6,14.6 V11.6 H4 A2.8,2.8 0 0 1 1.2,8.8 V4.6 A2.8,2.8 0 0 1 4,1.8 Z</Geometry>
+    <Geometry x:Key="KeyIcon">F0 M10.5,1 A4.5,4.5 0 1 1 8.9,9.7 L7.6,11 H6 V12.6 H4.4 V14.2 H1.5 V11.3 L6.3,6.5 A4.500,4.500 0 0 1 10.5,1 Z M11.500,3.300 A1.200,1.200 0 1 0 11.500,5.700 A1.200,1.200 0 1 0 11.500,3.300 Z</Geometry>
     <Geometry x:Key="SearchIcon">F0 M6.8,1.2 A5.6,5.6 0 1 0 6.8,12.4 A5.6,5.6 0 1 0 6.8,1.2 Z M6.8,2.9 A3.9,3.9 0 1 1 6.8,10.7 A3.9,3.9 0 1 1 6.8,2.9 Z M10.2,11.4 L11.4,10.2 L14.9,13.7 L13.7,14.9 Z</Geometry>
     <Geometry x:Key="DropTile">M8,1 C9.5,4.5 13,7 13,10.6 A5,5 0 0 1 3,10.6 C3,7 6.5,4.5 8,1 Z</Geometry>
     <Geometry x:Key="BinIcon">F0 M6,1.5 H10 V3 H14 V4.500 H2 V3 H6 Z M3.200,5.700 H12.800 L12.100,13.200 A1.500,1.500 0 0 1 10.600,14.500 H5.400 A1.500,1.500 0 0 1 3.900,13.200 Z M6,7.400 V12.500 H7.200 V7.400 Z M8.800,7.400 V12.500 H10 V7.400 Z</Geometry>
+    <Geometry x:Key="PenIcon">F1 M9.6,3.4 L12.6,6.4 L5.2,13.8 L1.5,14.5 L2.2,10.8 Z M10.6,2.4 L11.6,1.400 A1.300,1.300 0 0 1 13.400,1.400 L14.600,2.600 A1.300,1.300 0 0 1 14.600,4.400 L13.600,5.400 Z</Geometry>
     <Geometry x:Key="TextIcon">F1 M1.5,1.5 H5 V2.9 H2.9 V5 H1.5 Z M11,1.5 H14.5 V5 H13.1 V2.9 H11 Z M1.5,11 H2.9 V13.1 H5 V14.5 H1.5 Z M13.1,11 H14.5 V14.5 H11 V13.1 H13.1 Z M4.8,4.8 H11.2 V6.4 H8.8 V11.4 H7.2 V6.4 H4.8 Z</Geometry>
     <Geometry x:Key="DownIcon">F1 M7.2,1.5 H8.8 V7.6 L11.2,5.2 L12.3,6.3 L8,10.6 L3.7,6.3 L4.8,5.2 L7.2,7.6 Z M2,12.4 H14 V14 H2 Z</Geometry>
     <Geometry x:Key="SwapIcon">F1 M10.5,2 L14,5.2 L10.5,8.4 V6 H2.5 V4.4 H10.5 Z M5.5,7.6 V10 H13.5 V11.6 H5.500 V14 L2,10.8 Z</Geometry>
@@ -185,16 +190,12 @@
       <Ellipse x:Name="CRec" Width="10" Height="10" Fill="{StaticResource Coral}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" Visibility="Collapsed"/>
       <Border x:Name="CShot" Width="28" Height="18" CornerRadius="5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="9,0,0,0" Visibility="Collapsed"/>
       <Grid x:Name="CCheck" Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,11,0" Visibility="Collapsed">
-        <Path x:Name="CheckRing" Data="M9,1.4 A7.6,7.6 0 1 1 8.99,1.4" Stroke="{StaticResource Lagoon}" StrokeThickness="2" StrokeDashArray="24 24" StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin=".5,.5">
-          <Path.RenderTransform><RotateTransform x:Name="CheckTurn"/></Path.RenderTransform>
-        </Path>
-        <Path x:Name="CheckTick" Data="M5.6,9.3 L8,11.7 L12.5,6.8" Stroke="{StaticResource Lagoon}" StrokeThickness="2" StrokeDashArray="6 6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
       </Grid>
       <Grid x:Name="CDown" Width="96" Height="5" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,50,0" Visibility="Collapsed">
         <Border CornerRadius="2.5" Background="#38383A"/>
         <Border x:Name="CDownFill" CornerRadius="2.5" Background="{StaticResource Lagoon}" HorizontalAlignment="Left"/>
       </Grid>
-      <TextBlock x:Name="CSide" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="32,0,0,0" Visibility="Collapsed" Typography.NumeralAlignment="Tabular"/>
+      <TextBlock x:Name="CSide" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="32,0,54,0" TextTrimming="CharacterEllipsis" Visibility="Collapsed" Typography.NumeralAlignment="Tabular"/>
       <TextBlock x:Name="CNote" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
       <TextBlock x:Name="CText" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" Typography.NumeralAlignment="Tabular"/>
     </Grid>
@@ -212,6 +213,7 @@
         <Button x:Name="TabCapture" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource CameraIcon}"/></Button>
         <Button x:Name="TabTimer" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource TimerIcon}"/></Button>
         <Button x:Name="TabControls" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource ControlsIcon}"/></Button>
+        <Button x:Name="TabAi" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource ChatIcon}"/></Button>
         <Button x:Name="TabSearch" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource SearchIcon}"/></Button>
         <Button x:Name="TabSettings" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource GearIcon}"/></Button>
       </Canvas>
@@ -405,8 +407,37 @@
 
       <!-- Impostazioni: due schermate di riquadri, costruite in Droplet.cs (BuildSettings) -->
       <Grid x:Name="PageSettings" Margin="0,0,18,0" Background="Transparent" Visibility="Collapsed">
-        <Canvas ClipToBounds="True"><Canvas x:Name="Tiles"/></Canvas>
-        <StackPanel x:Name="Dots" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-11,0"/>
+        <UniformGrid x:Name="Groups" Columns="3" Rows="2" Margin="-3,-2,-3,-2"/>
+        <Grid x:Name="GroupView" Visibility="Collapsed">
+          <Button x:Name="SettingsBack" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-4,0,0,0" Background="{StaticResource Card}">
+            <Path Data="M4.5,0 L0,4.5 L4.5,9" Stroke="#C7C7CC" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="0,0,2,0"/>
+          </Button>
+          <Grid x:Name="GroupPages" Margin="36,0,0,0"/>
+        </Grid>
+      </Grid>
+
+      <!-- AI: la chat (che si apre nella barra Chat) e gli agenti al lavoro -->
+      <Grid x:Name="PageAi" Margin="0,0,18,0" Background="Transparent" Visibility="Collapsed">
+        <Button x:Name="AiText" Style="{StaticResource Soft}" Width="126" Height="46" Background="{StaticResource Card}" VerticalAlignment="Top" HorizontalAlignment="Right" ToolTip="Seleziona un testo in qualsiasi app, poi clicca qui: lo correggi, traduci o riassumi">
+          <StackPanel Orientation="Horizontal"><Path Data="{StaticResource PenIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16"/><TextBlock Text="Sul testo" FontSize="13" FontWeight="SemiBold" Margin="9,0,0,1" VerticalAlignment="Center"/></StackPanel>
+        </Button>
+        <Button x:Name="AiPill" Style="{StaticResource Soft}" Width="252" HorizontalAlignment="Left" Height="46" Background="{StaticResource Card}" VerticalAlignment="Top" HorizontalContentAlignment="Stretch" Cursor="IBeam">
+          <Grid Margin="17,0,16,0">
+            <Path Data="{StaticResource ChatIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16" HorizontalAlignment="Left"/>
+            <TextBlock x:Name="AiPillText" FontSize="15" Margin="28,0,0,1" VerticalAlignment="Center"/>
+            <TextBlock x:Name="AiPillModel" Visibility="Collapsed" FontSize="12" Foreground="#5A5A60" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+          </Grid>
+        </Button>
+        <Border Background="{StaticResource Card}" CornerRadius="14" Height="54" VerticalAlignment="Bottom">
+          <Grid Margin="17,0,16,0">
+            <Path x:Name="AgentIcon" Data="{StaticResource SparkIcon}" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+            <StackPanel VerticalAlignment="Center" Margin="28,0,60,1">
+              <TextBlock x:Name="AgentName" FontSize="13" FontWeight="SemiBold"/>
+              <TextBlock x:Name="AgentDoing" FontSize="12" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <TextBlock x:Name="AgentTime" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+          </Grid>
+        </Border>
       </Grid>
 
       <!-- Cerca: da qui si passa alla barra vera e propria (Search) -->
@@ -422,11 +453,79 @@
         </StackPanel>
       </Grid>
 
+      <!-- Tutte le sezioni insieme: si apre cliccando quella attiva -->
+      <Grid x:Name="AllSections" Margin="-3,-2,15,-2" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False">
+        <UniformGrid x:Name="SectionCells" Columns="5"/>
+      </Grid>
+
       <!-- Firma: compare solo all'avvio -->
       <Grid x:Name="Brand" Grid.ColumnSpan="2" Background="Black" Margin="0,-18,0,0" Visibility="Collapsed">
         <Path Data="{StaticResource Logo}" Fill="{StaticResource Lagoon}" Stretch="Uniform" Width="58" HorizontalAlignment="Center" VerticalAlignment="Top"/>
         <TextBlock Text="Droplet" FontFamily="{StaticResource Display}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8"/>
       </Grid>
+    </Grid>
+
+    <!-- La chat: una barra per scrivere, che si allunga solo quando la risposta e' completa -->
+    <Grid x:Name="Chat" HorizontalAlignment="Center" VerticalAlignment="Top" Width="452" Opacity="0" Visibility="Collapsed">
+      <StackPanel>
+        <Grid Height="62">
+          <Path x:Name="ChatSpark" Data="{StaticResource ChatIcon}" Fill="{StaticResource Lagoon}" Stretch="Uniform" Width="20" Height="20" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0"/>
+          <StackPanel x:Name="ChatDots" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="11,0,0,0" Visibility="Collapsed">
+            <Ellipse Width="5" Height="5" Fill="{StaticResource Lagoon}" Margin="0,0,3,0"/><Ellipse Width="5" Height="5" Fill="{StaticResource Lagoon}" Margin="0,0,3,0"/><Ellipse Width="5" Height="5" Fill="{StaticResource Lagoon}"/>
+          </StackPanel>
+          <DockPanel Margin="46,0,6,0">
+            <StackPanel x:Name="KeySide" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,6,0" Visibility="Collapsed">
+              <TextBlock x:Name="KeyText" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="230" TextTrimming="CharacterEllipsis"/>
+              <StackPanel x:Name="KeyOwners" Orientation="Horizontal"/>
+              <Grid x:Name="KeyVerdict" Width="18" Height="18" Margin="9,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+            </StackPanel>
+            <Border x:Name="ChatChip" DockPanel.Dock="Right" Height="28" CornerRadius="14" Background="{StaticResource Card}" VerticalAlignment="Center" Margin="10,0,0,0" Padding="11,0,10,0" Cursor="Hand" ToolTip="Scegli chi risponde">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="ChatChipText" FontSize="12" Foreground="#B0B0B6"/>
+                <Path Data="M0,0 L3.5,3.5 L7,0" Stroke="#8E8E93" StrokeThickness="1.4" Margin="7,2,0,0" VerticalAlignment="Center" RenderTransformOrigin=".5,.5"><Path.RenderTransform><RotateTransform x:Name="ChipTurn"/></Path.RenderTransform></Path>
+              </StackPanel>
+            </Border>
+            <Grid>
+              <TextBlock x:Name="ChatGhost" FontFamily="{StaticResource Display}" FontSize="18" VerticalAlignment="Center" Margin="2,0,0,2" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+              <TextBox x:Name="ChatBox" FontFamily="{StaticResource Display}" FontSize="18" Foreground="White" CaretBrush="{StaticResource Lagoon}" SelectionBrush="{StaticResource Lagoon}" Background="Transparent" BorderThickness="0" Padding="0" VerticalContentAlignment="Center" Margin="0,0,0,2" MaxLength="20000">
+                <TextBox.Template><ControlTemplate TargetType="TextBox"><ScrollViewer x:Name="PART_ContentHost" Background="Transparent" VerticalAlignment="Center"/></ControlTemplate></TextBox.Template>
+              </TextBox>
+              <PasswordBox x:Name="KeyBox" FontSize="18" Foreground="White" CaretBrush="{StaticResource Lagoon}" SelectionBrush="{StaticResource Lagoon}" Background="Transparent" BorderThickness="0" Padding="0" VerticalContentAlignment="Center" Visibility="Collapsed">
+                <PasswordBox.Template><ControlTemplate TargetType="PasswordBox"><ScrollViewer x:Name="PART_ContentHost" Background="Transparent" VerticalAlignment="Center"/></ControlTemplate></PasswordBox.Template>
+              </PasswordBox>
+            </Grid>
+          </DockPanel>
+        </Grid>
+        <Grid>
+        <ScrollViewer x:Name="ChatScroll" VerticalAlignment="Top" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Margin="8,0,8,0" Focusable="False"><StackPanel x:Name="ChatLog"/></ScrollViewer>
+        <Grid x:Name="Brains" VerticalAlignment="Top" Margin="2,0,2,0" Visibility="Collapsed">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="136"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="32"/></Grid.RowDefinitions>
+          <ScrollViewer VerticalScrollBarVisibility="Hidden" Focusable="False"><StackPanel x:Name="BrainList"/></ScrollViewer>
+          <ScrollViewer x:Name="ModelScroll" Grid.Column="1" VerticalScrollBarVisibility="Hidden" Focusable="False" Margin="10,0,0,0"><StackPanel x:Name="ModelList"/></ScrollViewer>
+          <DockPanel Grid.Row="1" Grid.ColumnSpan="2" LastChildFill="False" VerticalAlignment="Center">
+            <TextBlock x:Name="ThinkText" FontSize="12" FontWeight="SemiBold" Padding="11,5,10,5" Cursor="Hand" ToolTip="Se ragiona risponde meglio alle domande difficili, ma ci mette di più"/>
+            <TextBlock x:Name="DropKey" Text="Togli la chiave" FontSize="12" FontWeight="SemiBold" Foreground="#8E8E93" Padding="11,5,10,5" Cursor="Hand"/>
+            <TextBlock x:Name="FreshTalk" DockPanel.Dock="Right" Text="Nuova conversazione" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Lagoon}" Padding="10,5,10,5" Cursor="Hand" ToolTip="Ctrl+N"/>
+          </DockPanel>
+        </Grid>
+        <StackPanel x:Name="Passage" VerticalAlignment="Top" Margin="8,0,8,0" Visibility="Collapsed">
+          <TextBlock x:Name="PassSnip" FontSize="12.5" TextTrimming="CharacterEllipsis" Margin="6,0,6,10"/>
+          <ScrollViewer x:Name="LangScroll" Height="166" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed"><WrapPanel x:Name="LangList"/></ScrollViewer>
+          <StackPanel x:Name="PassJobs" Orientation="Horizontal"/>
+          <ScrollViewer x:Name="PassScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" MaxHeight="236" Focusable="False"><TextBlock x:Name="PassText" FontSize="14" LineHeight="20" Foreground="#E8E8ED" TextWrapping="Wrap" Margin="6,0,6,2"/></ScrollViewer>
+          <StackPanel x:Name="PassEnd" Orientation="Horizontal" Margin="0,14,0,0"/>
+        </StackPanel>
+        <Grid x:Name="ChatSetup" VerticalAlignment="Top" Height="62" Margin="4,0,4,0">
+          <Button x:Name="UseLocal" Style="{StaticResource Soft}" Width="218" Height="58" Background="{StaticResource Card}" HorizontalAlignment="Left" VerticalAlignment="Top" HorizontalContentAlignment="Stretch">
+            <Grid><Path Data="{StaticResource ScreenIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="15,0,0,0"/><StackPanel Margin="43,0,6,1"><TextBlock Text="Sul mio PC" FontSize="13" FontWeight="SemiBold"/><TextBlock x:Name="UseLocalText" Text="LM Studio o Ollama" FontSize="12" Foreground="#98989F"/></StackPanel></Grid>
+          </Button>
+          <Button x:Name="UseKey" Style="{StaticResource Soft}" Width="218" Height="58" Background="{StaticResource Card}" HorizontalAlignment="Right" VerticalAlignment="Top" HorizontalContentAlignment="Stretch">
+            <Grid><Path Data="{StaticResource KeyIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="15,0,0,0"/><StackPanel Margin="43,0,6,1"><TextBlock Text="Con la mia chiave" FontSize="13" FontWeight="SemiBold"/><TextBlock Text="Claude, OpenAI, Gemini…" FontSize="12" Foreground="#98989F"/></StackPanel></Grid>
+          </Button>
+        </Grid>
+        </Grid>
+      </StackPanel>
     </Grid>
 
     <!-- La barra di ricerca: prende il posto delle sezioni e si allunga con i risultati -->

@@ -259,6 +259,29 @@ partial class NotchWindow
         return moving || flight != null;
     }
 
+    // L'anello si chiude girando, poi arriva il segno: spunta se va bene, X rossa se non va
+    static void Verdict(Grid at, bool ok)
+    {
+        at.Children.Clear();
+        var ink = new SolidColorBrush(ok ? Lagoon : Coral); var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var turn = new RotateTransform();
+        var ring = Stroke("M9,1.4 A7.6,7.6 0 1 1 8.99,1.4", ink, 24); ring.RenderTransformOrigin = new Point(.5, .5); ring.RenderTransform = turn; at.Children.Add(ring);
+        ring.BeginAnimation(Shape.StrokeDashOffsetProperty, new DoubleAnimation(24, 0, TimeSpan.FromMilliseconds(330)) { EasingFunction = ease });
+        turn.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(-120, 0, TimeSpan.FromMilliseconds(420)) { EasingFunction = ease });
+        int delay = 230;
+        foreach (var line in ok ? new[] { "M5.6,9.3 L8,11.7 L12.5,6.8" } : new[] { "M6.3,6.3 L11.7,11.7", "M11.7,6.3 L6.3,11.7" })
+        {
+            var mark = Stroke(line, ink, ok ? 6 : 4); at.Children.Add(mark);
+            mark.BeginAnimation(Shape.StrokeDashOffsetProperty, new DoubleAnimation(ok ? 6 : 4, 0, TimeSpan.FromMilliseconds(ok ? 190 : 130)) { EasingFunction = ease, BeginTime = TimeSpan.FromMilliseconds(delay) });
+            mark.BeginAnimation(OpacityProperty, new DoubleAnimationUsingKeyFrames { KeyFrames = { new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)), new DiscreteDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(delay))) } });
+            delay += 90;
+        }
+    }
+    static Path Stroke(string d, Brush ink, double dash)
+    {
+        return new Path { Data = Geometry.Parse(d), Stroke = ink, StrokeThickness = 2, StrokeDashArray = new DoubleCollection { dash, dash }, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round };
+    }
+
     async void ShowShot(BitmapSource img)
     {
         var until = shotUntil;
@@ -267,15 +290,7 @@ partial class NotchWindow
             var small = new TransformedBitmap(img, new ScaleTransform(Math.Min(1, 84.0 / img.PixelWidth), Math.Min(1, 84.0 / img.PixelWidth)));
             F<Border>("CShot").Background = new ImageBrush(small) { Stretch = note != null ? Stretch.Uniform : Stretch.UniformToFill };
         }
-        if (captureError == null)
-        {
-            var ring = F<Path>("CheckRing"); var tick = F<Path>("CheckTick");
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            ring.BeginAnimation(Shape.StrokeDashOffsetProperty, new DoubleAnimation(24, 0, TimeSpan.FromMilliseconds(330)) { EasingFunction = ease });
-            tick.BeginAnimation(Shape.StrokeDashOffsetProperty, new DoubleAnimation(6, 0, TimeSpan.FromMilliseconds(190)) { EasingFunction = ease, BeginTime = TimeSpan.FromMilliseconds(230), FillBehavior = FillBehavior.HoldEnd });
-            tick.BeginAnimation(OpacityProperty, new DoubleAnimationUsingKeyFrames { KeyFrames = { new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)), new DiscreteDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(230))) } });
-            F<RotateTransform>("CheckTurn").BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(-120, 0, TimeSpan.FromMilliseconds(420)) { EasingFunction = ease });
-        }
+        if (captureError == null) Verdict(F<Grid>("CCheck"), true);
         RefreshCompact();
         await Task.Delay(Math.Max(1, (int)(until - DateTime.Now).TotalMilliseconds + 30));
         if (!ShotOn) { captureError = null; RefreshCompact(); }

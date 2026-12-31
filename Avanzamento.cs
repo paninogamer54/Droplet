@@ -220,6 +220,7 @@ partial class NotchWindow
             case "music": return "Music";
             case "down": case "files": return "Shelf";
             case "text": return "Clip";
+            case "ai": case "agent": return "Ai";
         }
         return null;
     }

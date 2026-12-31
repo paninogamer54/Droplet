@@ -10,6 +10,7 @@ using System.Threading;
 class Hit
 {
     public string Path, Name, Where; public bool Folder, App, Cloud; public DateTime Changed; public double Score;
+    public System.Windows.Media.Geometry Own; public Action Go; // le voci di Droplet: sezioni e impostazioni
 }
 
 sealed class FileIndex

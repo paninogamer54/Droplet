@@ -216,7 +216,7 @@ partial class NotchWindow
 
     async void ClipboardChanged()
     {
-        if (!prefs.On("sezione.Clip") || GetClipboardSequenceNumber() == ownCopy) return;
+        if (grabbing || !prefs.On("sezione.Clip") || GetClipboardSequenceNumber() == ownCopy) return;
         int turn = ++clipReads;
         for (int i = 0; i < 6; i++)
         {
@@ -253,7 +253,7 @@ partial class NotchWindow
         else if (d.GetDataPresent(DataFormats.UnicodeText))
         {
             c.Text = d.GetData(DataFormats.UnicodeText) as string;
-            if (string.IsNullOrWhiteSpace(c.Text) || c.Text.Length > 200000) return;
+            if (string.IsNullOrWhiteSpace(c.Text) || c.Text.Length > 200000 || Service.LooksLikeKey(c.Text)) return; // le chiavi delle AI sono password
             c.Key = "t" + c.Text;
         }
         else if (d.GetDataPresent(DataFormats.Bitmap))
