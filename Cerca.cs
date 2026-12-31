@@ -1,0 +1,238 @@
+// La ricerca dentro la notch: si scrive e i file compaiono a ogni lettera.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using Path = System.IO.Path;
+using Point = System.Windows.Point;
+
+partial class NotchWindow
+{
+    public const string Version = "0.2.0";
+    const int MaxHits = 6; const double RowH = 46, BarH = 62;
+    readonly FileIndex index = new FileIndex();
+    readonly Shortcut searchKey = new Shortcut(4, new[] { "Alt+Spazio", "Ctrl+Spazio", "Ctrl+Alt+Spazio" }, new[] { 0x4001, 0x4002, 0x4003 }, new[] { 0x20, 0x20, 0x20 });
+    readonly List<HitRow> rows = new List<HitRow>();
+    List<Hit> hits = new List<Hit>();
+    bool searching; int searchTurn, chosen; string answered = "";
+    IntPtr searchedFrom;
+    Action<string, string> launch = delegate(string file, string args) { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file, args) { UseShellExecute = true }); };
+
+    double SearchHeight { get { return BarH + (hits.Count > 0 ? hits.Count * RowH + 14 : answered.Length > 0 ? 40 : 0); } }
+
+    void BuildSearch()
+    {
+        var box = F<TextBox>("SearchBox");
+        box.TextChanged += delegate { Ask(); };
+        box.PreviewKeyDown += SearchKeys;
+        for (int i = 0; i < MaxHits; i++)
+        {
+            int n = i; var r = new HitRow(host); rows.Add(r);
+            F<StackPanel>("Hits").Children.Add(r.View);
+            r.View.MouseMove += delegate(object s, MouseEventArgs e) { if (chosen != n) Choose_(n); DragHit(n, e); };
+            r.View.PreviewMouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { armedHit = n; hitDown = e.GetPosition(this); };
+            r.View.MouseLeftButtonUp += delegate { if (armedHit == n) OpenHit(n, false); armedHit = -1; };
+            r.Reveal.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; armedHit = -1; OpenHit(n, true); };
+        }
+        F<Grid>("Search").MouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; Choose_(chosen + (e.Delta < 0 ? 1 : -1)); };
+        F<Button>("SearchPill").Click += delegate { StartSearch(); };
+        Deactivated += delegate { if (searching && !draggingOut) StopSearch(false); };
+        index.Updated = delegate { Dispatcher.BeginInvoke(new Action(delegate { SearchHint(); if (searching) Ask(); })); };
+        SearchHint();
+    }
+
+    void SearchHint()
+    {
+        F<TextBlock>("SearchHintText").Text = (searchKey.Name != null ? searchKey.Name + " da qualsiasi finestra" : "Clicca e scrivi");
+    }
+
+    void StartSearch()
+    {
+        if (capturing || countdown > 0) return;
+        if (searching) { StopSearch(true); return; }
+        searching = true;
+        if (testDir == null) index.Refresh(20); // cio' che hai appena creato si trova comunque: l'indice si rifa' mentre scrivi
+        hits = new List<Hit>(); answered = ""; ShowHits();
+        F<TextBox>("SearchBox").Text = "";
+        host.Height = 420;
+        var g = F<Grid>("Search"); g.Visibility = Visibility.Visible; g.IsHitTestVisible = true; Fade(g, 1, 180, 40);
+        if (open) Retarget(); else SetOpen(true);
+        var o = F<Grid>("Open"); o.IsHitTestVisible = false; Fade(o, 0, 80, 0);
+        if (testDir != null) return;
+        // Solo per scrivere la notch prende la tastiera; alla chiusura la restituisce a chi l'aveva
+        searchedFrom = Native.GetForegroundWindow();
+        Native.SetWindowLong(hwnd, -20, Native.GetWindowLong(hwnd, -20) & ~0x08000000);
+        Activate(); SetForegroundWindow(hwnd);
+        F<TextBox>("SearchBox").Focus(); Keyboard.Focus(F<TextBox>("SearchBox"));
+    }
+
+    void StopSearch(bool giveBack)
+    {
+        if (!searching) return;
+        searching = false; searchTurn++;
+        var g = F<Grid>("Search"); g.IsHitTestVisible = false; Fade(g, 0, 90, 0);
+        StepAside(.7); Retarget();
+        if (testDir == null)
+        {
+            Native.SetWindowLong(hwnd, -20, Native.GetWindowLong(hwnd, -20) | 0x08000000);
+            if (giveBack) SetForegroundWindow(searchedFrom);
+        }
+        var t = searchTurn;
+        Task.Delay(420).ContinueWith(delegate { Dispatcher.BeginInvoke(new Action(delegate { if (!searching && t == searchTurn) { g.Visibility = Visibility.Collapsed; host.Height = 280; } })); });
+    }
+
+    // A ogni lettera: la ricerca precedente si ferma e parte quella nuova
+    async void Ask()
+    {
+        var q = F<TextBox>("SearchBox").Text.Trim(); int turn = ++searchTurn;
+        F<TextBlock>("SearchGhost").Visibility = F<TextBox>("SearchBox").Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (q.Length == 0) { hits = new List<Hit>(); answered = ""; ShowHits(); return; }
+        var found = await Task.Run(delegate { return index.Search(q, MaxHits, delegate { return turn != searchTurn; }); });
+        if (turn != searchTurn || !searching) return;
+        bool same = found.Count == hits.Count && answered.Length > 0 && found.TrueForAll(delegate(Hit h) { return hits.Exists(delegate(Hit o) { return o.Path == h.Path; }); });
+        hits = found; answered = q;
+        if (!same) chosen = 0;
+        ShowHits();
+    }
+
+    void ShowHits()
+    {
+        for (int i = 0; i < rows.Count; i++) if (i < hits.Count) rows[i].Show(hits[i], answered, Dispatcher); else rows[i].View.Visibility = Visibility.Collapsed;
+        var none = F<TextBlock>("SearchNone");
+        none.Visibility = answered.Length > 0 && hits.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        none.Text = index.Building && !index.Ready ? "Sto guardando i dischi per la prima volta, un attimo…" : "Nessun file con questo nome";
+        Choose_(chosen);
+        if (searching) Retarget();
+    }
+
+    void Choose_(int n)
+    {
+        chosen = hits.Count == 0 ? 0 : Math.Max(0, Math.Min(hits.Count - 1, n));
+        for (int i = 0; i < rows.Count; i++) rows[i].Chosen(i == chosen && i < hits.Count);
+    }
+
+    void SearchKeys(object s, KeyEventArgs e)
+    {
+        bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+        if (e.Key == Key.Down) Choose_(chosen + 1);
+        else if (e.Key == Key.Up) Choose_(chosen - 1);
+        else if (e.Key == Key.Enter) OpenHit(chosen, ctrl);
+        else if (e.Key == Key.Escape) StopSearch(true);
+        else if (e.Key == Key.C && ctrl && F<TextBox>("SearchBox").SelectionLength == 0 && chosen < hits.Count && !hits[chosen].App) { PutClip(new Clip { Files = new[] { hits[chosen].Path } }); StopSearch(true); Notice(null, "File copiato", "ClipIcon"); }
+        else return;
+        e.Handled = true;
+    }
+
+    void OpenHit(int n, bool reveal)
+    {
+        if (n < 0 || n >= hits.Count) return;
+        var h = hits[n];
+        try
+        {
+            if (h.App) launch("explorer.exe", h.Path);
+            else if (reveal) launch("explorer.exe", "/select,\"" + h.Path + "\"");
+            else if (h.Folder) launch("explorer.exe", "\"" + h.Path + "\"");
+            else launch(h.Path, "");
+            StopSearch(false);
+        }
+        catch { StopSearch(true); Fail(File.Exists(h.Path) ? "Non si apre" : "Il file non c'è più"); }
+    }
+
+    int armedHit = -1; Point hitDown;
+    void DragHit(int n, MouseEventArgs e)
+    {
+        if (armedHit != n || e.LeftButton != MouseButtonState.Pressed || (e.GetPosition(this) - hitDown).Length < 6 || n >= hits.Count || hits[n].App) return;
+        armedHit = -1; draggingOut = true;
+        try { DragDrop.DoDragDrop(rows[n].View, new DataObject(DataFormats.FileDrop, new[] { hits[n].Path }), DragDropEffects.Copy | DragDropEffects.Link); }
+        catch { }
+        finally { draggingOut = false; StopSearch(false); }
+    }
+}
+
+// Una riga dei risultati
+class HitRow
+{
+    public readonly Grid View = new Grid { Height = 46, Visibility = Visibility.Collapsed, Cursor = Cursors.Hand };
+    public readonly Border Reveal;
+    readonly Border back = new Border { CornerRadius = new CornerRadius(14), Background = new SolidColorBrush(Color.FromRgb(0x0D, 0x2F, 0x28)), Opacity = 0 };
+    readonly Image icon = new Image { Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(10, 0, 0, 0) };
+    readonly TextBlock name = new TextBlock { FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis }, where = new TextBlock { FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93)) };
+    readonly TextBlock when = new TextBlock { FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0), Foreground = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93)) };
+    static readonly Dictionary<string, ImageSource> icons = new Dictionary<string, ImageSource>();
+    static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    string path; bool app;
+
+    public HitRow(FrameworkElement host)
+    {
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(50, 0, 84, 1) };
+        words.Children.Add(name); words.Children.Add(where);
+        Reveal = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(16), Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 8, 0), Visibility = Visibility.Collapsed, ToolTip = "Mostra nella cartella (Ctrl+Invio)" };
+        Reveal.Child = new System.Windows.Shapes.Path { Width = 16, Height = 16, Data = (Geometry)host.FindResource("FolderIcon"), Fill = new SolidColorBrush(Color.FromRgb(0x4D, 0xE8, 0xC2)) };
+        Reveal.MouseEnter += delegate { Reveal.Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)); };
+        Reveal.MouseLeave += delegate { Reveal.Background = Brushes.Transparent; };
+        View.Background = Brushes.Transparent;
+        RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
+        foreach (UIElement e in new UIElement[] { back, icon, words, when, Reveal }) View.Children.Add(e);
+    }
+
+    public void Chosen(bool on)
+    {
+        back.Opacity = on ? 1 : 0;
+        Reveal.Visibility = on && !app ? Visibility.Visible : Visibility.Collapsed;
+        when.Visibility = on && !app ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    public async void Show(Hit h, string query, System.Windows.Threading.Dispatcher ui)
+    {
+        View.Visibility = Visibility.Visible; app = h.App;
+        Mark(h.Name, query);
+        where.Text = h.App ? "App" : Friendly(h.Where); when.Text = h.App ? "" : Age(h.Changed);
+        View.ToolTip = h.App ? null : h.Path;
+        if (path == h.Path) return;
+        path = h.Path;
+        ImageSource img;
+        if (icons.TryGetValue(path, out img)) { icon.Source = img; return; }
+        icon.Source = null;
+        var p = path; bool plain = h.Cloud; // un file solo online non va scaricato per farne la miniatura
+        img = await Task.Run(delegate { return Native.Thumbnail(p, 64, plain); });
+        if (icons.Count > 300) icons.Clear();
+        if (img != null) icons[p] = img;
+        if (path == p) icon.Source = img;
+    }
+
+    // In evidenza le lettere che hai scritto
+    void Mark(string s, string query)
+    {
+        var on = new bool[s.Length];
+        foreach (var w in query.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            int at = System.Globalization.CultureInfo.InvariantCulture.CompareInfo.IndexOf(s, w, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace);
+            if (at >= 0) for (int i = at; i < Math.Min(s.Length, at + w.Length); i++) on[i] = true;
+        }
+        name.Inlines.Clear();
+        for (int i = 0; i < s.Length; )
+        {
+            int j = i; while (j < s.Length && on[j] == on[i]) j++;
+            name.Inlines.Add(new Run(s.Substring(i, j - i)) { FontWeight = on[i] ? FontWeights.Bold : FontWeights.Normal, Foreground = new SolidColorBrush(on[i] ? Colors.White : Color.FromRgb(0xC7, 0xC7, 0xCC)) });
+            i = j;
+        }
+    }
+
+    static string Friendly(string dir)
+    {
+        if (dir.StartsWith(Home, StringComparison.OrdinalIgnoreCase)) dir = dir.Length == Home.Length ? "Cartella personale" : dir.Substring(Home.Length + 1);
+        var p = dir.Split('\\');
+        return p.Length <= 4 ? string.Join(" › ", p) : p[0] + " › … › " + p[p.Length - 2] + " › " + p[p.Length - 1];
+    }
+    static string Age(DateTime t)
+    {
+        if (t == DateTime.MinValue) return "";
+        int d = (int)(DateTime.Today - t.Date).TotalDays;
+        return d <= 0 ? "Oggi" : d == 1 ? "Ieri" : t.ToString(d < 300 ? "d MMM" : "MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("it-IT"));
+    }
+}

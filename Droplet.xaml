@@ -38,6 +38,22 @@
     <Geometry x:Key="MicOffIcon">F1 M5.5,4 A2.5,2.5 0 0 1 10.5,4 V7.5 A2.5,2.5 0 0 1 5.5,7.5 Z M3,7.5 H4.3 A3.7,3.7 0 0 0 11.7,7.5 H13 A5,5 0 0 1 8.7,12.4 V15 H7.3 V12.4 A5,5 0 0 1 3,7.5 Z M2.2,1.4 L14.6,13.8 L13.6,14.8 L1.2,2.4 Z</Geometry>
     <Geometry x:Key="SunIcon">F1 M4.6,8 A3.4,3.4 0 1 1 11.4,8 A3.4,3.4 0 1 1 4.6,8 Z M7.3,0.8 H8.7 V3 H7.3 Z M7.3,13 H8.7 V15.2 H7.3 Z M0.8,7.3 H3 V8.7 H0.8 Z M13,7.3 H15.2 V8.7 H13 Z M2.4,3.4 L3.4,2.4 L5,4 L4,5 Z M12.6,2.4 L13.6,3.4 L12,5 L11,4 Z M3.4,13.6 L2.4,12.6 L4,11 L5,12 Z M13.6,12.6 L12.6,13.6 L11,12 L12,11 Z</Geometry>
 
+    <Geometry x:Key="CameraIcon">F0 M5.6,2.5 H10.4 L11.4,4.2 H13 A1.8,1.8 0 0 1 14.8,6 V11.7 A1.8,1.8 0 0 1 13,13.5 H3 A1.8,1.8 0 0 1 1.2,11.7 V6 A1.8,1.8 0 0 1 3,4.2 H4.6 Z M8,5.7 A3,3 0 1 0 8,11.7 A3,3 0 1 0 8,5.7 Z</Geometry>
+    <Geometry x:Key="ScreenIcon">F1 M2.5,2.5 H13.5 A1.5,1.5 0 0 1 15,4 V10.5 A1.5,1.5 0 0 1 13.5,12 H2.5 A1.5,1.5 0 0 1 1,10.5 V4 A1.5,1.5 0 0 1 2.5,2.5 Z M5,13.2 H11 V14.6 H5 Z</Geometry>
+    <Geometry x:Key="AreaIcon">M1.5,1.5 H6 V3 H3 V6 H1.5 Z M10,1.5 H14.5 V6 H13 V3 H10 Z M1.5,10 H3 V13 H6 V14.5 H1.5 Z M13,10 H14.5 V14.5 H10 V13 H13 Z</Geometry>
+    <Geometry x:Key="RecShape">M2.5,8 A5.5,5.5 0 1 1 13.5,8 A5.5,5.5 0 1 1 2.5,8 Z</Geometry>
+    <Geometry x:Key="StopShape">M5.3,2.5 H10.7 A2.8,2.8 0 0 1 13.5,5.3 V10.7 A2.8,2.8 0 0 1 10.7,13.5 H5.3 A2.8,2.8 0 0 1 2.5,10.7 V5.3 A2.8,2.8 0 0 1 5.3,2.5 Z</Geometry>
+    <Geometry x:Key="PauseShape">M4,2 H5.6 A1,1 0 0 1 6.6,3 V13 A1,1 0 0 1 5.6,14 H4 A1,1 0 0 1 3,13 V3 A1,1 0 0 1 4,2 Z M10.4,2 H12 A1,1 0 0 1 13,3 V13 A1,1 0 0 1 12,14 H10.4 A1,1 0 0 1 9.4,13 V3 A1,1 0 0 1 10.4,2 Z</Geometry>
+    <Geometry x:Key="PlayShape">M4,2.8 A1,1 0 0 1 5.5,1.9 L13.5,7.1 A1,1 0 0 1 13.5,8.9 L5.5,14.1 A1,1 0 0 1 4,13.2 Z</Geometry>
+
+    <Geometry x:Key="ClipIcon">F0 M6,1 H10 A1,1 0 0 1 11,2 H12 A1.5,1.5 0 0 1 13.5,3.5 V13.5 A1.5,1.5 0 0 1 12,15 H4 A1.5,1.5 0 0 1 2.5,13.5 V3.5 A1.5,1.5 0 0 1 4,2 H5 A1,1 0 0 1 6,1 Z M5,6 V7.4 H11 V6 Z M5,9.2 V10.6 H9 V9.2 Z</Geometry>
+    <Geometry x:Key="SearchIcon">F0 M6.8,1.2 A5.6,5.6 0 1 0 6.8,12.4 A5.6,5.6 0 1 0 6.8,1.2 Z M6.8,2.9 A3.9,3.9 0 1 1 6.8,10.7 A3.9,3.9 0 1 1 6.8,2.9 Z M10.2,11.4 L11.4,10.2 L14.9,13.7 L13.7,14.9 Z</Geometry>
+    <Geometry x:Key="DropTile">M8,1 C9.5,4.5 13,7 13,10.6 A5,5 0 0 1 3,10.6 C3,7 6.5,4.5 8,1 Z</Geometry>
+    <Geometry x:Key="BinIcon">F0 M6,1.5 H10 V3 H14 V4.500 H2 V3 H6 Z M3.200,5.700 H12.800 L12.100,13.200 A1.500,1.500 0 0 1 10.600,14.500 H5.400 A1.500,1.500 0 0 1 3.900,13.200 Z M6,7.400 V12.500 H7.200 V7.400 Z M8.800,7.400 V12.500 H10 V7.400 Z</Geometry>
+    <Geometry x:Key="TextIcon">F1 M1.5,1.5 H5 V2.9 H2.9 V5 H1.5 Z M11,1.5 H14.5 V5 H13.1 V2.9 H11 Z M1.5,11 H2.9 V13.1 H5 V14.5 H1.5 Z M13.1,11 H14.5 V14.5 H11 V13.1 H13.1 Z M4.8,4.8 H11.2 V6.4 H8.8 V11.4 H7.2 V6.4 H4.8 Z</Geometry>
+    <Geometry x:Key="DownIcon">F1 M7.2,1.5 H8.8 V7.6 L11.2,5.2 L12.3,6.3 L8,10.6 L3.7,6.3 L4.8,5.2 L7.2,7.6 Z M2,12.4 H14 V14 H2 Z</Geometry>
+    <Geometry x:Key="SwapIcon">F1 M10.5,2 L14,5.2 L10.5,8.4 V6 H2.5 V4.4 H10.5 Z M5.5,7.6 V10 H13.5 V11.6 H5.500 V14 L2,10.8 Z</Geometry>
+
     <Style x:Key="Tip" TargetType="ToolTip">
       <Setter Property="Template">
         <Setter.Value>
@@ -166,6 +182,20 @@
       </Grid>
       <Path x:Name="CIcon" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0"/>
       <StackPanel x:Name="CBars" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" Height="14"/>
+      <Ellipse x:Name="CRec" Width="10" Height="10" Fill="{StaticResource Coral}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" Visibility="Collapsed"/>
+      <Border x:Name="CShot" Width="28" Height="18" CornerRadius="5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="9,0,0,0" Visibility="Collapsed"/>
+      <Grid x:Name="CCheck" Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,11,0" Visibility="Collapsed">
+        <Path x:Name="CheckRing" Data="M9,1.4 A7.6,7.6 0 1 1 8.99,1.4" Stroke="{StaticResource Lagoon}" StrokeThickness="2" StrokeDashArray="24 24" StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin=".5,.5">
+          <Path.RenderTransform><RotateTransform x:Name="CheckTurn"/></Path.RenderTransform>
+        </Path>
+        <Path x:Name="CheckTick" Data="M5.6,9.3 L8,11.7 L12.5,6.8" Stroke="{StaticResource Lagoon}" StrokeThickness="2" StrokeDashArray="6 6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+      </Grid>
+      <Grid x:Name="CDown" Width="96" Height="5" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,50,0" Visibility="Collapsed">
+        <Border CornerRadius="2.5" Background="#38383A"/>
+        <Border x:Name="CDownFill" CornerRadius="2.5" Background="{StaticResource Lagoon}" HorizontalAlignment="Left"/>
+      </Grid>
+      <TextBlock x:Name="CSide" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="32,0,0,0" Visibility="Collapsed" Typography.NumeralAlignment="Tabular"/>
+      <TextBlock x:Name="CNote" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
       <TextBlock x:Name="CText" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" Typography.NumeralAlignment="Tabular"/>
     </Grid>
 
@@ -178,8 +208,11 @@
       <Canvas x:Name="Tabs" Grid.Column="1" Width="32" Height="108" Background="Transparent">
         <Button x:Name="TabMusic" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource NoteIcon}"/></Button>
         <Button x:Name="TabShelf" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource FolderIcon}"/></Button>
+        <Button x:Name="TabClip" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource ClipIcon}"/></Button>
+        <Button x:Name="TabCapture" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource CameraIcon}"/></Button>
         <Button x:Name="TabTimer" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource TimerIcon}"/></Button>
         <Button x:Name="TabControls" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource ControlsIcon}"/></Button>
+        <Button x:Name="TabSearch" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource SearchIcon}"/></Button>
         <Button x:Name="TabSettings" Style="{StaticResource Tab}"><Path Style="{StaticResource TabIcon}" Data="{StaticResource GearIcon}"/></Button>
       </Canvas>
 
@@ -225,6 +258,86 @@
         <Button x:Name="ClearShelf" Style="{StaticResource Media}" Content="&#xE711;" Width="28" Height="28" FontSize="10" Background="#2C2C2E" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="Svuota il ripiano. I file originali restano dove sono."/>
       </Grid>
 
+      <!-- Appunti: le ultime cose copiate, la piu' recente per prima -->
+      <Grid x:Name="PageClip" Margin="0,0,18,0" Background="Transparent" Visibility="Collapsed">
+        <StackPanel x:Name="ClipEmpty" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock Text="Copia qualcosa" FontFamily="{StaticResource Display}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+          <TextBlock Text="Qui ritrovi le ultime 20 cose copiate" FontSize="13" Foreground="{StaticResource Dim}" HorizontalAlignment="Center"/>
+        </StackPanel>
+        <ScrollViewer x:Name="ClipScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Focusable="False">
+          <StackPanel x:Name="Clips" Orientation="Horizontal"/>
+        </ScrollViewer>
+      </Grid>
+
+      <!-- Cattura: a sinistra lo schermo in miniatura, con illuminato solo cio' che verra' catturato -->
+      <Grid x:Name="PageCapture" Margin="0,0,18,0" Visibility="Collapsed">
+        <Grid x:Name="Mini" Width="192" Height="108" HorizontalAlignment="Left">
+          <Border x:Name="MiniImage">
+            <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#24386B"/><GradientStop Color="#7A4F9C" Offset=".6"/><GradientStop Color="#E08A7A" Offset="1"/></LinearGradientBrush></Border.Background>
+          </Border>
+          <Path x:Name="MiniDim" Fill="#A6000000"/>
+          <Path x:Name="MiniEdge" StrokeThickness="1.6"/>
+        </Grid>
+        <Grid x:Name="CapIdle" Margin="210,0,0,0">
+          <Border Height="38" CornerRadius="19" Background="{StaticResource Card}" VerticalAlignment="Top"/>
+          <Border x:Name="ModeThumb" Width="56.6" Height="32" CornerRadius="16" Background="{StaticResource LagoonDeep}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="3,3,0,0"/>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Height="38" Margin="3,0,0,0">
+            <Grid x:Name="Mode0" Width="56.6" Background="Transparent" Cursor="Hand"><Path x:Name="ModeIcon0" Data="{StaticResource ScreenIcon}" Width="16" Height="16"/></Grid>
+            <Grid x:Name="Mode1" Width="56.6" Background="Transparent" Cursor="Hand"><Path x:Name="ModeIcon1" Data="{StaticResource WindowIcon}" Width="16" Height="16"/></Grid>
+            <Grid x:Name="Mode2" Width="56.6" Background="Transparent" Cursor="Hand"><Path x:Name="ModeIcon2" Data="{StaticResource AreaIcon}" Width="16" Height="16"/></Grid>
+          </StackPanel>
+          <Button x:Name="Shoot" Style="{StaticResource Soft}" Width="52" Height="58" Background="Transparent" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <Grid>
+              <Grid x:Name="ShootLiquid"/>
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Path Data="{StaticResource CameraIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16" HorizontalAlignment="Center"/>
+                <TextBlock Text="Foto" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+              </StackPanel>
+            </Grid>
+          </Button>
+          <Button x:Name="Record" Style="{StaticResource Soft}" Width="52" Height="58" Background="Transparent" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="62,0,0,0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <Grid>
+              <Grid x:Name="RecordLiquid"/>
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Path Data="{StaticResource RecShape}" Fill="{StaticResource Coral}" Width="16" Height="16" HorizontalAlignment="Center"/>
+                <TextBlock Text="Video" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+              </StackPanel>
+            </Grid>
+          </Button>
+          <Button x:Name="ReadText" Style="{StaticResource Soft}" Width="52" Height="58" Background="Transparent" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="124,0,0,0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <Grid>
+              <Grid x:Name="ReadTextLiquid"/>
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Path Data="{StaticResource TextIcon}" Fill="White" Width="16" Height="16" HorizontalAlignment="Center"/>
+                <TextBlock Text="Testo" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+              </StackPanel>
+            </Grid>
+          </Button>
+        </Grid>
+        <Grid x:Name="CapRec" Margin="210,0,0,0" Visibility="Collapsed">
+          <TextBlock x:Name="RecTime" FontFamily="{StaticResource Display}" FontSize="34" FontWeight="SemiBold" VerticalAlignment="Top" Margin="0,-6,0,0" Typography.NumeralAlignment="Tabular"/>
+          <Ellipse x:Name="RecDot" Width="11" Height="11" Fill="{StaticResource Coral}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,14,4,0"/>
+          <Button x:Name="RecPause" Style="{StaticResource Soft}" Width="83" Height="58" Background="Transparent" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <Grid>
+              <Grid x:Name="RecPauseLiquid"/>
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Path x:Name="RecPauseIcon" Data="{StaticResource PauseShape}" Fill="White" Width="16" Height="16" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="RecPauseText" Text="Pausa" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+              </StackPanel>
+            </Grid>
+          </Button>
+          <Button x:Name="RecStop" Style="{StaticResource Soft}" Width="83" Height="58" Background="Transparent" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="93,0,0,0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <Grid>
+              <Grid x:Name="RecStopLiquid"/>
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Path Data="{StaticResource StopShape}" Fill="{StaticResource Coral}" Width="16" Height="16" HorizontalAlignment="Center"/>
+                <TextBlock Text="Ferma" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+              </StackPanel>
+            </Grid>
+          </Button>
+        </Grid>
+      </Grid>
+
       <!-- Timer: un righello da far scorrere; quando parte, il tempo e' un liquido che si svuota -->
       <Grid x:Name="PageTimer" Margin="0,0,18,0" Visibility="Collapsed">
         <!-- Avvia sta nello stesso punto e con la stessa forma di Pausa: e' un solo tasto che cambia -->
@@ -258,7 +371,12 @@
       <Grid x:Name="PageControls" Margin="0,0,18,0" Visibility="Collapsed">
         <Grid x:Name="VolTrack" Width="386" Height="44" VerticalAlignment="Top" Background="Transparent" Cursor="Hand">
           <Path x:Name="VolIcon" Data="{StaticResource SpeakerIcon}" Fill="White" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="1,1,0,0"/>
-          <TextBlock x:Name="OutName" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="24,0,50,0"/>
+          <Border x:Name="OutPick" Background="Transparent" Height="22" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="22,-2,50,0" Padding="2,2,8,0" ToolTip="Clic per cambiare uscita audio">
+            <DockPanel>
+              <Path x:Name="OutSwap" DockPanel.Dock="Right" Data="{StaticResource SwapIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16" Margin="8,1,0,0" VerticalAlignment="Top"/>
+              <TextBlock x:Name="OutName" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+          </Border>
           <TextBlock x:Name="VolText" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Dim}" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
           <Border Height="12" CornerRadius="6" Background="#2C2C2E" VerticalAlignment="Bottom" Margin="0,0,0,7"/>
           <Border x:Name="VolFill" Height="12" CornerRadius="6" Background="#F2F2F7" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,7"/>
@@ -291,11 +409,39 @@
         <StackPanel x:Name="Dots" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-11,0"/>
       </Grid>
 
+      <!-- Cerca: da qui si passa alla barra vera e propria (Search) -->
+      <Grid x:Name="PageSearch" Margin="0,0,18,0" Background="Transparent" Visibility="Collapsed">
+        <StackPanel VerticalAlignment="Center">
+          <Button x:Name="SearchPill" Style="{StaticResource Soft}" Width="386" Height="48" Background="{StaticResource Card}" HorizontalContentAlignment="Left" Cursor="IBeam">
+            <StackPanel Orientation="Horizontal" Margin="17,0,0,0">
+              <Path Data="{StaticResource SearchIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16"/>
+              <TextBlock Text="Cerca un file o un'app" FontSize="15" Foreground="{StaticResource Dim}" Margin="12,0,0,1"/>
+            </StackPanel>
+          </Button>
+          <TextBlock x:Name="SearchHintText" FontSize="12" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+        </StackPanel>
+      </Grid>
+
       <!-- Firma: compare solo all'avvio -->
       <Grid x:Name="Brand" Grid.ColumnSpan="2" Background="Black" Margin="0,-18,0,0" Visibility="Collapsed">
         <Path Data="{StaticResource Logo}" Fill="{StaticResource Lagoon}" Stretch="Uniform" Width="58" HorizontalAlignment="Center" VerticalAlignment="Top"/>
         <TextBlock Text="Droplet" FontFamily="{StaticResource Display}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8"/>
       </Grid>
+    </Grid>
+
+    <!-- La barra di ricerca: prende il posto delle sezioni e si allunga con i risultati -->
+    <Grid x:Name="Search" HorizontalAlignment="Center" VerticalAlignment="Top" Width="452" Opacity="0" Visibility="Collapsed">
+      <StackPanel>
+        <Grid Height="62">
+          <Path Data="{StaticResource SearchIcon}" Fill="{StaticResource Lagoon}" Stretch="Uniform" Width="20" Height="20" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0"/>
+          <TextBlock x:Name="SearchGhost" Text="Cerca un file o un'app" FontFamily="{StaticResource Display}" FontSize="21" Foreground="#5A5A60" VerticalAlignment="Center" Margin="48,0,0,2" IsHitTestVisible="False"/>
+          <TextBox x:Name="SearchBox" FontFamily="{StaticResource Display}" FontSize="21" Foreground="White" CaretBrush="{StaticResource Lagoon}" SelectionBrush="{StaticResource Lagoon}" Background="Transparent" BorderThickness="0" Padding="0" VerticalAlignment="Center" VerticalContentAlignment="Center" Margin="46,0,8,2" MaxLength="120">
+            <TextBox.Template><ControlTemplate TargetType="TextBox"><ScrollViewer x:Name="PART_ContentHost" Background="Transparent" VerticalAlignment="Center"/></ControlTemplate></TextBox.Template>
+          </TextBox>
+        </Grid>
+        <StackPanel x:Name="Hits"/>
+        <TextBlock x:Name="SearchNone" FontSize="13" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,2,0,0" Visibility="Collapsed"/>
+      </StackPanel>
     </Grid>
   </Grid>
 </Grid>
