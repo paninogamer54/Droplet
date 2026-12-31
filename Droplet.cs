@@ -65,13 +65,16 @@ class NotchWindow : Window
     static readonly Color Coral = Color.FromRgb(0xFF, 0x6B, 0x5E);
     static readonly Color CoralDeep = Color.FromRgb(0x42, 0x17, 0x13);
     static readonly Color Gray = Color.FromRgb(0x2C, 0x2C, 0x2E);
-    static readonly string[] Pages = { "Music", "Shelf", "Timer", "Controls" };
+    static readonly string[] AllPages = { "Music", "Shelf", "Timer", "Controls", "Settings" };
+    string[] Pages = AllPages; // quelle visibili
+    readonly Prefs prefs;
 
     readonly Grid host;
     readonly string testDir, part;
     readonly Spring w = new Spring(180), h = new Spring(0), top = new Spring(6), bottom = new Spring(12);
+    // La terza attivita' si stacca a destra come una goccia, un'eventuale quarta a sinistra
+    readonly Bubble[] bubbles = { new Bubble(1), new Bubble(-1) };
     bool animating, open, hover, fullscreen, maximized;
-    bool shrinkOnMaximized = true;
     TimeSpan lastFrame;
     DateTime enteredAt, lastInside, holdUntil;
     string page = "Music";
@@ -87,8 +90,9 @@ class NotchWindow : Window
 
     public NotchWindow(string testDir, string part)
     {
-        this.part = part;
         this.testDir = testDir;
+        this.part = part;
+        prefs = new Prefs(testDir != null ? null : DataFile("impostazioni.txt"));
         Title = "Droplet";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -106,6 +110,8 @@ class NotchWindow : Window
         Application.Current.Resources[typeof(ToolTip)] = host.FindResource("Tip");
         cursor = RealCursor;
         BuildBars();
+        BuildSettings();
+        foreach (var b in bubbles) F<Grid>("Notch").Children.Add(b.Face);
         F<Grid>("RulerHost").Children.Add(ruler);
         F<Grid>("RunLiquid").Children.Add(runLiquid);
         F<Grid>("MicLiquid").Children.Add(micLiquid);
@@ -114,12 +120,12 @@ class NotchWindow : Window
         Place();
         SourceInitialized += delegate
         {
-            var hwnd = new WindowInteropHelper(this).Handle;
+            hwnd = new WindowInteropHelper(this).Handle;
             // Non ruba il focus e non compare in Alt+Tab
             Native.SetWindowLong(hwnd, -20, Native.GetWindowLong(hwnd, -20) | 0x08000000 | 0x00000080);
             if (this.testDir != null) return;
-            // Ctrl+Alt+M: microfono muto o attivo da qualsiasi programma
-            hotkey = Native.RegisterHotKey(hwnd, 1, 0x4003, 0x4D);
+            // Microfono muto o attivo da qualsiasi programma
+            SetHotkey(prefs["scorciatoia"]);
             HwndSource.FromHwnd(hwnd).AddHook(delegate(IntPtr hw, int msg, IntPtr wp, IntPtr lp, ref bool handled)
             {
                 if (msg == 0x0312) { ToggleMic(); handled = true; }
@@ -129,7 +135,7 @@ class NotchWindow : Window
         Loaded += async delegate { await Start(); };
         Closed += delegate
         {
-            if (mutedByUs) Audio.SetMute(Audio.Input, false); // non lascia il microfono muto senza piu' un pulsante per riattivarlo
+            if (mutedByUs) Audio.MuteMics(false); // non lascia il microfono muto senza piu' un pulsante per riattivarlo
             if (tray != null) tray.Dispose();
         };
     }
@@ -143,12 +149,13 @@ class NotchWindow : Window
     async Task Start()
     {
         LoadShelf();
-        LayoutTabs(0);
-        SetDropHighlight(false); RefreshMusic(); RefreshShelf(); RefreshTimer(); SelectPage("Music");
+        ApplySections();
+        RefreshSettings();
+        SetDropHighlight(false); RefreshMusic(); RefreshShelf(); RefreshTimer();
         if (testDir != null) { await RunTest(); return; }
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += delegate { Dispatcher.BeginInvoke(new Action(Place)); };
         BuildTray();
-        watch.Tick += delegate { WatchForeground(); if (++ticks % 4 == 0) WatchMic(); };
+        watch.Tick += delegate { WatchForeground(); WatchMic(++ticks % 4 == 0); };
         watch.Start();
         WatchForeground();
         await StartMedia();
@@ -177,12 +184,13 @@ class NotchWindow : Window
     void Retarget()
     {
         double tw, th, tt = 6, tb = 12;
-        if (fullscreen && !open) { tw = 150; th = 0; }
+        if (fullscreen && !open && !(MuteAlert && prefs.On("muto.schermointero"))) { tw = 150; th = 0; }
         else if (open) { tw = OpenW; th = OpenH; tt = 14; tb = 36; }
         else if (HasActivity) { tw = 264; th = 30; }
-        else if (maximized && shrinkOnMaximized && !hover) { tw = 150; th = 6; tt = 2; tb = 4; }
+        else if (maximized && prefs.On("assottiglia") && !hover) { tw = 150; th = 6; tt = 2; tb = 4; }
         else { tw = 180; th = 30; }
         if (hover && !open) { tw += 14; th += 4; }
+        foreach (var b in bubbles) b.Aim(!open && th >= 30);
         w.Target = tw; h.Target = th; top.Target = tt; bottom.Target = tb;
         // Il ciclo di rendering gira solo durante l'animazione: a riposo non consuma CPU
         if (!animating)
@@ -201,8 +209,9 @@ class NotchWindow : Window
         lastFrame = now;
         double k = open ? 290 : 330, c = open ? 29 : 34;
         bool a = w.Step(dt, k, c), b = h.Step(dt, k, c), d = top.Step(dt, k, c), f = bottom.Step(dt, k, c);
+        bool drops = bubbles[0].Step(dt) | bubbles[1].Step(dt);
         Apply();
-        if (!(a || b || d || f))
+        if (!(a || b || d || f || drops))
         {
             CompositionTarget.Rendering -= Frame;
             animating = false;
@@ -231,7 +240,7 @@ class NotchWindow : Window
             x.QuadraticBezierTo(new Point(R - t, 0), new Point(R, 0), true, true);
         }
         g.Freeze();
-        notch.Clip = g;
+        notch.Clip = bubbles[1].Join(bubbles[0].Join(g, R - t, H, r, t), l + t, H, r, t);
         var shadow = F<Path>("Shadow");
         shadow.Data = g;
         shadow.Visibility = H > 60 ? Visibility.Visible : Visibility.Collapsed;
@@ -289,7 +298,26 @@ class NotchWindow : Window
     {
         var p = cursor();
         double m = open ? 10 : 2;
+        if (!open && BubbleAt(p) != null) return true;
         return p.Y <= Math.Max(h.X, h.Target) + m && Math.Abs(p.X - HostW / 2) <= Math.Max(w.X, w.Target) / 2 + m;
+    }
+
+    Bubble BubbleAt(Point p)
+    {
+        foreach (var b in bubbles) if (b.Contains(p)) return b;
+        return null;
+    }
+
+    // Se il mouse e' sulla goccia, si apre direttamente la sua sezione
+    void OpenHere()
+    {
+        var b = BubbleAt(cursor());
+        if (b != null)
+        {
+            var target = b.Activity == "music" ? "Music" : "Shelf";
+            if (Array.IndexOf(Pages, target) >= 0) SelectPage(target);
+        }
+        SetOpen(true);
     }
 
     void Enter()
@@ -307,7 +335,7 @@ class NotchWindow : Window
         {
             lastInside = now;
             // Un attimo di attesa evita aperture accidentali mentre si va verso le schede del browser
-            if (hover && !open && (now - enteredAt).TotalMilliseconds > 260) SetOpen(true);
+            if (hover && !open && (now - enteredAt).TotalMilliseconds > OpenDelay) OpenHere();
         }
         else if (!open || ((now - lastInside).TotalMilliseconds > 350 && now > holdUntil))
         {
@@ -324,12 +352,12 @@ class NotchWindow : Window
         var notch = F<Grid>("Notch");
         F<Grid>("Open").IsHitTestVisible = false;
         notch.MouseEnter += delegate { Enter(); };
-        notch.MouseLeftButtonDown += delegate { if (!open) { Enter(); SetOpen(true); } };
+        notch.MouseLeftButtonDown += delegate { if (!open) { Enter(); OpenHere(); } };
         notch.MouseRightButtonUp += delegate { if (menu != null) menu.Show(WF.Cursor.Position); };
         poll.Tick += delegate { Poll(); };
         second.Tick += delegate { TickTimer(); if (open) { UpdateProgress(); if (page == "Controls") RefreshControls(); } };
 
-        foreach (var n in Pages)
+        foreach (var n in AllPages)
         {
             var name = n;
             F<Button>("Tab" + n).Click += delegate { SelectPage(name); };
@@ -410,8 +438,9 @@ class NotchWindow : Window
         carousel += move;
         page = p;
         if (p == "Controls") RefreshControls();
+        if (p == "Settings") { ShowSettings(0); RefreshSettings(); }
         BeginAnimation(CarouselProperty, new DoubleAnimation(carousel, TimeSpan.FromMilliseconds(320)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-        foreach (var name in Pages)
+        foreach (var name in AllPages)
         {
             var g = F<Grid>("Page" + name);
             var b = F<Button>("Tab" + name);
@@ -429,6 +458,160 @@ class NotchWindow : Window
         }
     }
 
+    void ApplySections()
+    {
+        var on = new List<string>();
+        foreach (var p in AllPages) if (p == "Settings" || prefs.On("sezione." + p)) on.Add(p);
+        Pages = on.ToArray();
+        foreach (var p in AllPages) F<Button>("Tab" + p).Visibility = on.Contains(p) ? Visibility.Visible : Visibility.Collapsed;
+        if (!on.Contains(page)) page = Pages[0];
+        carousel = Array.IndexOf(Pages, page);
+        BeginAnimation(CarouselProperty, null);
+        SetValue(CarouselProperty, (double)carousel);
+        LayoutTabs(carousel);
+        SelectPage(page);
+    }
+
+    // ---------- Impostazioni ----------
+
+    readonly List<Action> settingTiles = new List<Action>();
+    DateTime lastFlip;
+    IntPtr hwnd;
+    int settingsPage;
+
+    void BuildSettings()
+    {
+        Tile(0, 0, "StartIcon", "Avvio", delegate { return AutoStartOn; }, delegate { return AutoStartOn ? "Insieme a Windows" : "Lo apri tu"; }, delegate { AutoStart = !AutoStart; });
+        Tile(0, 1, "PointerIcon", "Apertura", delegate { return true; }, OpenLabel, delegate
+        {
+            prefs["apertura"] = prefs["apertura"] == null ? "clic" : prefs["apertura"] == "clic" ? "rapida" : null;
+        });
+        Tile(0, 2, "WindowIcon", "Finestre grandi", delegate { return prefs.On("assottiglia"); }, delegate { return prefs.On("assottiglia") ? "Si assottiglia" : "Resta uguale"; }, delegate { Flip("assottiglia"); Retarget(); });
+        Tile(0, 3, "KeysIcon", "Muto rapido", delegate { return hotkey != null; }, delegate { return hotkey ?? (prefs["scorciatoia"] == "no" ? "Spento" : "Tasti occupati"); }, NextHotkey);
+        Tile(1, 0, "MicOffIcon", "Avviso muto", delegate { return prefs.On("muto.schermointero"); }, delegate { return prefs.On("muto.schermointero") ? "Anche nei giochi" : "Non nei giochi"; }, delegate { Flip("muto.schermointero"); Retarget(); });
+        Tile(1, 1, "BellIcon", "Fine timer", delegate { return prefs.On("suono"); }, delegate { return prefs.On("suono") ? "Con suono" : "In silenzio"; }, delegate { Flip("suono"); });
+        SectionsTile();
+
+        for (int i = 0; i < 2; i++) F<StackPanel>("Dots").Children.Add(new Ellipse { Width = 4, Height = 4, Margin = new Thickness(0, 3, 0, 3) });
+        F<Canvas>("Tiles").RenderTransform = new TranslateTransform();
+        F<Grid>("PageSettings").MouseWheel += delegate(object s, MouseWheelEventArgs e)
+        {
+            int to = settingsPage + (e.Delta < 0 ? 1 : -1);
+            bool wait = (DateTime.Now - lastFlip).TotalMilliseconds < 320;
+            if (!wait && (to < 0 || to > 1)) return; // finite le schermate, la rotellina cambia sezione
+            e.Handled = true;
+            if (!wait) ShowSettings(to);
+        };
+        ShowSettings(0);
+    }
+
+    void ShowSettings(int p)
+    {
+        settingsPage = p;
+        lastFlip = DateTime.Now;
+        F<Canvas>("Tiles").RenderTransform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-p * 126, TimeSpan.FromMilliseconds(320)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        var dots = F<StackPanel>("Dots").Children;
+        for (int i = 0; i < dots.Count; i++) ((Ellipse)dots[i]).Fill = new SolidColorBrush(i == p ? Color.FromRgb(0xC7, 0xC7, 0xCC) : Color.FromRgb(0x48, 0x48, 0x4A));
+    }
+
+    void Flip(string key) { prefs.Set(key, !prefs.On(key)); }
+    bool AutoStartOn { get { return testDir == null && AutoStart; } }
+    string OpenLabel() { return prefs["apertura"] == "clic" ? "Solo con un clic" : prefs["apertura"] == "rapida" ? "Subito" : "Al passaggio"; }
+    double OpenDelay { get { return prefs["apertura"] == "clic" ? double.MaxValue : prefs["apertura"] == "rapida" ? 90 : 260; } }
+
+    static TextBlock Text(string s, double size, FontWeight weight)
+    {
+        return new TextBlock { Text = s, FontSize = size, FontWeight = weight };
+    }
+
+    void Tile(int screen, int slot, string shape, string name, Func<bool> on, Func<string> state, Action click)
+    {
+        var icon = new Path { Width = 16, Height = 16, Data = (Geometry)host.FindResource(shape), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(15, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var value = Text("", 12, FontWeights.Normal);
+        value.Foreground = new SolidColorBrush(Color.FromRgb(0x98, 0x98, 0x9F));
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(43, 0, 6, 1) };
+        words.Children.Add(Text(name, 13, FontWeights.SemiBold));
+        words.Children.Add(value);
+        var g = new Grid();
+        g.Children.Add(icon); g.Children.Add(words);
+        var b = new Button { Style = (Style)host.FindResource("Soft"), Width = 189, Height = 50, Content = g, Background = (Brush)host.FindResource("Card"), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+        b.Click += delegate { click(); RefreshSettings(); };
+        Canvas.SetLeft(b, slot % 2 * 197); Canvas.SetTop(b, screen * 126 + slot / 2 * 58);
+        F<Canvas>("Tiles").Children.Add(b);
+        settingTiles.Add(delegate
+        {
+            icon.Fill = new SolidColorBrush(on() ? Lagoon : Color.FromRgb(0x6A, 0x6A, 0x70));
+            value.Text = state();
+        });
+    }
+
+    // Un riquadro largo con le sezioni: quelle spente spariscono dalla rotella
+    void SectionsTile()
+    {
+        var g = new Grid { Width = 386, Height = 50 };
+        g.Children.Add(new Border { Background = (Brush)host.FindResource("Card"), CornerRadius = new CornerRadius(14) });
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 1) };
+        words.Children.Add(Text("Sezioni", 13, FontWeights.SemiBold));
+        var hint = Text("Tocca per nasconderle", 12, FontWeights.Normal);
+        hint.Foreground = new SolidColorBrush(Color.FromRgb(0x98, 0x98, 0x9F));
+        words.Children.Add(hint);
+        g.Children.Add(words);
+        var sp = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 9, 0) };
+        g.Children.Add(sp);
+        foreach (var n in AllPages)
+        {
+            if (n == "Settings") continue;
+            var name = n;
+            var icon = new Path { Width = 16, Height = 16, Data = ((Path)F<Button>("Tab" + name).Content).Data };
+            var b = new Button { Width = 32, Height = 32, Margin = new Thickness(6, 0, 0, 0), Content = icon, Style = (Style)host.FindResource(typeof(Button)) };
+            b.Click += delegate { Flip("sezione." + name); ApplySections(); ShowSettings(1); RefreshSettings(); };
+            sp.Children.Add(b);
+            settingTiles.Add(delegate
+            {
+                bool on = prefs.On("sezione." + name);
+                b.Background = on ? new SolidColorBrush(LagoonDeep) : Brushes.Transparent;
+                icon.Fill = new SolidColorBrush(on ? Lagoon : Color.FromRgb(0x5A, 0x5A, 0x5F));
+            });
+        }
+        Canvas.SetTop(g, 126 + 58);
+        F<Canvas>("Tiles").Children.Add(g);
+    }
+
+    void RefreshSettings() { foreach (var r in settingTiles) r(); }
+
+    // Una scorciatoia puo' essere gia' di un altro programma (Ctrl+Alt+M e' spesso di NVIDIA): si prende la prima libera
+    static readonly string[] KeyNames = { "Ctrl+Alt+M", "Ctrl+Alt+N", "Ctrl+Shift+M" };
+    static readonly int[] KeyMods = { 0x4003, 0x4003, 0x4006 }, KeyCodes = { 0x4D, 0x4E, 0x4D };
+    string hotkey; // null = nessuna
+
+    bool TryHotkey(int i)
+    {
+        if (!Native.RegisterHotKey(hwnd, 1, KeyMods[i], KeyCodes[i])) return false;
+        hotkey = KeyNames[i];
+        return true;
+    }
+
+    void SetHotkey(string wanted)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        if (hotkey != null) Native.UnregisterHotKey(hwnd, 1);
+        hotkey = null;
+        if (wanted == "no") return;
+        int w = Array.IndexOf(KeyNames, wanted);
+        if (w >= 0 && TryHotkey(w)) return;
+        for (int i = 0; i < KeyNames.Length; i++) if (TryHotkey(i)) return;
+    }
+
+    // Dal riquadro: passa alla prossima libera, poi spenta, poi di nuovo la prima
+    void NextHotkey()
+    {
+        if (hwnd == IntPtr.Zero) return;
+        int from = Array.IndexOf(KeyNames, hotkey) + 1;
+        if (hotkey != null) Native.UnregisterHotKey(hwnd, 1);
+        hotkey = null;
+        for (int i = from; i < KeyNames.Length; i++) if (TryHotkey(i)) break;
+        prefs["scorciatoia"] = hotkey ?? "no";
+    }
     // ---------- Finestre a schermo intero e massimizzate ----------
 
     void WatchForeground()
@@ -485,31 +668,56 @@ class NotchWindow : Window
         }
     }
 
-    // Una cosa per volta. Priorita': volume che stai cambiando > microfono muto in chiamata > timer > musica > ripiano
+    // Ordine di importanza: microfono muto, timer, musica, ripiano. Le prime due attivita' stanno nella notch, le altre nelle gocce.
     void RefreshCompact()
     {
-        var art = F<Border>("CArt"); var icon = F<Path>("CIcon");
-        var bars = F<StackPanel>("CBars"); var text = F<TextBlock>("CText");
+        var acts = new List<string>();
+        if (MuteAlert) acts.Add("mute");
+        if (timerActive) acts.Add("timer");
+        if (playing) acts.Add("music");
+        if (files.Count > 0) acts.Add("files");
+        for (int i = 0; i < 2; i++) FillBubble(bubbles[i], acts.Count > i + 2 ? acts[i + 2] : null);
+        if (acts.Count > 2) acts.RemoveRange(2, acts.Count - 2);
+        bool mute = acts.Contains("mute"), timer = acts.Contains("timer"), music = acts.Contains("music"), shelf = acts.Contains("files");
+
         string shape = null, label = null;
         Color tint = Lagoon, textTint = Colors.White;
-        bool showBars = false;
+        bool bars = false, art = false;
+        // A sinistra: di cosa si tratta
         if (HudOn) shape = hudVolume > 0 ? "SpeakerIcon" : "SpeakerOffIcon";
-        else if (MuteAlert) { shape = "MicOffIcon"; label = "Sei muto"; tint = textTint = Coral; }
-        else if (timerActive) { shape = playing ? null : "TimerIcon"; label = Fmt(Remaining); tint = textTint = Amber; }
-        else if (playing) showBars = true;
-        else if (files.Count > 0) { shape = "FolderIcon"; label = files.Count + " file"; }
+        else if (mute) { shape = "MicOffIcon"; tint = Coral; }
+        else if (music) art = true;
+        else if (shelf) shape = "FolderIcon";
+        else if (timer) { shape = "TimerIcon"; tint = Amber; }
+        // A destra: il dettaglio
+        if (HudOn) { }
+        else if (timer) { label = Fmt(Remaining); textTint = Amber; }
+        else if (shelf) label = files.Count + " file";
+        else if (music) bars = true;
+        else if (mute) { label = "Sei muto"; textTint = Coral; }
 
-        art.Visibility = playing && shape == null ? Visibility.Visible : Visibility.Collapsed;
+        var icon = F<Path>("CIcon"); var text = F<TextBlock>("CText");
+        F<Border>("CArt").Visibility = art ? Visibility.Visible : Visibility.Collapsed;
         icon.Visibility = shape != null ? Visibility.Visible : Visibility.Collapsed;
         if (shape != null) { icon.Data = (Geometry)host.FindResource(shape); icon.Fill = new SolidColorBrush(tint); }
-        bars.Visibility = showBars ? Visibility.Visible : Visibility.Collapsed;
+        F<StackPanel>("CBars").Visibility = bars ? Visibility.Visible : Visibility.Collapsed;
         text.Visibility = label != null ? Visibility.Visible : Visibility.Collapsed;
         if (label != null) { text.Text = label; text.Foreground = new SolidColorBrush(textTint); }
         F<Grid>("CHud").Visibility = HudOn ? Visibility.Visible : Visibility.Collapsed;
         F<Border>("CHudFill").Width = 150 * Math.Max(0, Math.Min(1, hudVolume));
         F<Path>("CDrop").Visibility = HasActivity ? Visibility.Collapsed : Visibility.Visible;
-        AnimateBars(showBars);
+        AnimateBars(bars);
         Retarget();
+    }
+
+    void FillBubble(Bubble b, string activity)
+    {
+        b.Activity = activity;
+        if (activity == null) return; // il contenuto resta visibile mentre la goccia si riattacca
+        bool music = activity == "music";
+        b.Cover.Background = music ? F<Border>("CArt").Background : null;
+        b.Icon.Data = music ? null : (Geometry)host.FindResource("FolderIcon");
+        b.Icon.Fill = new SolidColorBrush(Lagoon);
     }
 
     static string Fmt(TimeSpan t)
@@ -765,7 +973,8 @@ class NotchWindow : Window
     }
 
     // I percorsi restano in un file accanto al programma, cosi' il ripiano sopravvive a un riavvio
-    static string ShelfFile { get { return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ripiano.txt"); } }
+    static string DataFile(string name) { return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name); }
+    static string ShelfFile { get { return DataFile("ripiano.txt"); } }
     void LoadShelf()
     {
         if (testDir != null) return;
@@ -777,13 +986,13 @@ class NotchWindow : Window
 
     // ---------- Volume, microfono, schermo ----------
 
-    bool hotkey, micMuted, micInUse, mutedByUs, awake;
+    bool micMuted, micInUse, mutedByUs, awake;
     int ticks;
     float hudVolume;
     DateTime hudUntil;
     readonly DispatcherTimer hudTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
     bool HudOn { get { return DateTime.Now < hudUntil; } }
-    bool MuteAlert { get { return micInUse && micMuted; } }
+    bool MuteAlert { get { return micMuted; } }
 
     void WireControls()
     {
@@ -838,7 +1047,7 @@ class NotchWindow : Window
     {
         bool? m = Audio.GetMute(Audio.Input);
         if (m == null) return;
-        Audio.SetMute(Audio.Input, !m.Value);
+        Audio.MuteMics(!m.Value);
         micMuted = mutedByUs = !m.Value;
         if (!open)
         {
@@ -850,9 +1059,9 @@ class NotchWindow : Window
         RefreshControls(); RefreshCompact();
     }
 
-    void WatchMic()
+    void WatchMic(bool checkUse)
     {
-        bool used = Audio.MicInUse(), muted = Audio.GetMute(Audio.Input) == true;
+        bool used = checkUse ? Audio.MicInUse() : micInUse, muted = Audio.GetMute(Audio.Input) == true;
         if (used == micInUse && muted == micMuted) return;
         micInUse = used; micMuted = muted;
         if (!muted) mutedByUs = false;
@@ -887,7 +1096,7 @@ class NotchWindow : Window
         F<Button>("MicButton").IsEnabled = hasMic;
         F<Path>("MicGlyph").Data = (Geometry)host.FindResource(micMuted ? "MicOffIcon" : "MicIcon");
         F<Path>("MicGlyph").Fill = micMuted ? new SolidColorBrush(Coral) : Brushes.White;
-        F<TextBlock>("MicState").Text = !hasMic ? "Non trovato" : (micMuted ? "Muto" : micInUse ? "In uso" : "Attivo") + (hotkey ? ", Ctrl+Alt+M" : "");
+        F<TextBlock>("MicState").Text = !hasMic ? "Non trovato" : (micMuted ? "Muto" : micInUse ? "In uso" : "Attivo") + (hotkey != null ? ", " + hotkey : "");
         micLiquid.Flow(micMuted ? 1 : 0, 600);
         F<Path>("AwakeGlyph").Fill = awake ? new SolidColorBrush(Lagoon) : Brushes.White;
         F<TextBlock>("AwakeState").Text = awake ? "Resta acceso" : "Si spegne da solo";
@@ -938,7 +1147,7 @@ class NotchWindow : Window
         if (DateTime.Now >= timerEnd)
         {
             timerActive = false; timerDone = true;
-            if (testDir == null) System.Media.SystemSounds.Exclamation.Play();
+            if (testDir == null && prefs.On("suono")) System.Media.SystemSounds.Exclamation.Play();
             holdUntil = DateTime.Now.AddSeconds(6);
             SelectPage("Timer");
             RefreshTimer();
@@ -973,12 +1182,7 @@ class NotchWindow : Window
     void BuildTray()
     {
         menu = new WF.ContextMenuStrip { Renderer = new WF.ToolStripProfessionalRenderer(new DarkMenu()), ForeColor = System.Drawing.Color.White, Font = new System.Drawing.Font("Segoe UI", 9.5f) };
-        var shrink = new WF.ToolStripMenuItem("Riduci sulle finestre massimizzate") { Checked = true, CheckOnClick = true };
-        shrink.CheckedChanged += delegate { shrinkOnMaximized = shrink.Checked; Retarget(); };
-        menu.Items.Add(shrink);
-        var auto = new WF.ToolStripMenuItem("Avvia con Windows") { Checked = AutoStart, CheckOnClick = true };
-        auto.CheckedChanged += delegate { AutoStart = auto.Checked; };
-        menu.Items.Add(auto);
+        menu.Items.Add("Impostazioni", null, delegate { SelectPage("Settings"); holdUntil = DateTime.Now.AddSeconds(4); SetOpen(true); });
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add("Esci", null, delegate { Close(); });
         tray = new WF.NotifyIcon { Icon = new System.Drawing.Icon(typeof(NotchWindow).Assembly.GetManifestResourceStream("Droplet.ico"), WF.SystemInformation.SmallIconSize), Text = "Droplet", Visible = true, ContextMenuStrip = menu };
@@ -1017,6 +1221,26 @@ class NotchWindow : Window
         using (var f = File.Create(System.IO.Path.Combine(testDir, name + ".png"))) enc.Save(f);
     }
 
+    // Fotogrammi a 60 al secondo dell'animazione in corso
+    void Film(string name)
+    {
+        for (int i = 0; i < 90; i++)
+        {
+            foreach (var s in new[] { w, h, top, bottom }) s.Step(1 / 60.0, 330, 34);
+            bubbles[0].Step(1 / 60.0); bubbles[1].Step(1 / 60.0);
+            Apply(); host.UpdateLayout();
+            var dv = new DrawingVisual();
+            using (var x = dv.RenderOpen())
+            {
+                x.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0x7F, 0xA8, 0xD8), Color.FromRgb(0xE8, 0xC4, 0xD0), 30), null, new Rect(0, 0, 340, 56));
+                x.DrawRectangle(new VisualBrush(host) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(210, 0, 340, 56) }, null, new Rect(0, 0, 340, 56));
+            }
+            var rt = new RenderTargetBitmap(1020, 168, 288, 288, PixelFormats.Pbgra32); rt.Render(dv);
+            var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rt));
+            using (var f = File.Create(System.IO.Path.Combine(testDir, "bolla", name + i.ToString("00") + ".png"))) enc.Save(f);
+        }
+    }
+
     async Task RunTest()
     {
         try
@@ -1025,6 +1249,8 @@ class NotchWindow : Window
             cursor = delegate { return far; };
             Retarget(); await Task.Delay(900);
             if (part == "2") goto second;
+            if (part == "3") goto third;
+            if (part == "4") goto fourth;
             Shot("1-riposo"); Check("a riposo nessuna goccia", F<Path>("CDrop").Opacity == 0); Check("a riposo alta 30", h.X == 30);
             Check("ciclo di rendering fermo a riposo", !animating);
 
@@ -1083,15 +1309,68 @@ class NotchWindow : Window
             if (inMute != null) Audio.SetMute(Audio.Input, inMute.Value);
             Check("volume letto e scritto", vol >= 0 && Math.Abs(Audio.GetVolume() - vol) < .011 && Audio.GetMute(Audio.Output) == outMute);
             Check("nome dell'uscita audio letto", !string.IsNullOrEmpty(Audio.OutputName()));
+            log.AppendLine("microfoni raggiunti: " + Audio.RewriteMics());
             log.AppendLine("microfono presente: " + (inMute != null) + ", in uso: " + Audio.MicInUse());
             cursor = delegate { return on; }; SelectPage("Controls"); second.Stop(); SetOpen(true); second.Stop();
             SetAwake(true); DrawControls(.62f, false, "Cuffie di esempio", true); await Task.Delay(900); Shot("c-controlli");
             SetAwake(false); micMuted = micInUse = false;
             var brand = ShowBrand(700); await Task.Delay(500); Shot("0-avvio"); await brand;
 
+            if (part == "2") goto end;
+        third:
+            {
+                cursor = delegate { return on; }; SetOpen(true); SelectPage("Settings"); await Task.Delay(800); Shot("d-impostazioni");
+                ShowSettings(1); await Task.Delay(500); Shot("e-impostazioni-2");
+                string was = OpenLabel(); var seenLabels = new HashSet<string>();
+                for (int i = 0; i < 3; i++) { ((Button)F<Canvas>("Tiles").Children[1]).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); seenLabels.Add(OpenLabel()); }
+                Check("il riquadro Apertura passa dalle tre scelte", seenLabels.Count == 3 && OpenLabel() == was);
+                prefs.Set("sezione.Shelf", false); prefs.Set("sezione.Timer", false); ApplySections(); StepPage(1);
+                Check("le sezioni nascoste vengono saltate", page == "Music" && Pages.Length == 3);
+                prefs.Set("sezione.Music", false); prefs.Set("sezione.Controls", false); ApplySections(); StepPage(1);
+                Check("resta almeno Impostazioni", page == "Settings");
+                foreach (var n in AllPages) prefs.Set("sezione." + n, true); ApplySections();
+                cursor = delegate { return far; }; await Task.Delay(900);
+
+                micMuted = true; RefreshCompact(); await Task.Delay(500);
+                fullscreen = true; Retarget(); await Task.Delay(600); Check("avviso muto visibile a schermo intero", h.X == 30);
+                prefs.Set("muto.schermointero", false); Retarget(); await Task.Delay(600); Check("e si puo' spegnere", h.X < .5);
+                fullscreen = false; StartTimer(TimeSpan.FromMinutes(9)); await Task.Delay(700); Shot("h-muto-e-timer"); StopTimer();
+                micMuted = false; RefreshCompact();
+            }
             await StartMedia();
             Check("collegamento ai controlli multimediali di Windows", manager != null);
             log.AppendLine("sessione multimediale presente ora: " + (session != null));
+            if (part != "4" && part != "") goto end;
+        fourth:
+            {
+                cursor = delegate { return far; }; SetOpen(false);
+                var pic = new DrawingVisual();
+                using (var x = pic.RenderOpen()) x.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0xFF, 0x5E, 0x3A), Color.FromRgb(0x6A, 0x1B, 0x9A), 60), null, new Rect(0, 0, 64, 64));
+                var cov = new RenderTargetBitmap(64, 64, 96, 96, PixelFormats.Pbgra32); cov.Render(pic);
+                title = "Brano di esempio"; cover = cov; playing = true; RefreshMusic();
+                StartTimer(TimeSpan.FromMinutes(12)); await Task.Delay(900);
+                Check("due attivita': nessuna goccia", bubbles[0].Position == 0 && bubbles[1].Position == 0);
+                Directory.CreateDirectory(System.IO.Path.Combine(testDir, "bolla"));
+                second.Stop();
+                micMuted = true; RefreshCompact(); Film("a");
+                Check("terza attivita': si stacca la musica a destra", bubbles[0].Activity == "music" && bubbles[0].Position > 30 && bubbles[1].Position == 0);
+                Shot("i-goccia");
+                AddFiles(new[] { Environment.GetFolderPath(Environment.SpecialFolder.Windows) }); await Task.Delay(1500);
+                Check("quarta attivita': seconda goccia a sinistra", bubbles[1].Activity == "files" && bubbles[1].Position > 30); Shot("l-due-gocce");
+                Check("a fine animazione tutto fermo", !animating);
+                files.Clear(); RefreshShelf(); await Task.Delay(1500);
+                Check("la quarta si riattacca", bubbles[1].Position == 0);
+                // mouse sulla goccia: apre la sua sezione
+                SelectPage("Timer"); cursor = delegate { return new Point(HostW / 2 + 132 - 6 + 27, 17); };
+                Check("la goccia riconosce il mouse", BubbleAt(cursor()) == bubbles[0]);
+                OpenHere(); second.Stop(); await Task.Delay(900);
+                Check("dalla goccia si apre la musica", open && page == "Music" && bubbles[0].Position == 0);
+                cursor = delegate { return far; }; holdUntil = DateTime.MinValue; await Task.Delay(1900);
+                Check("alla chiusura la goccia torna", !open && bubbles[0].Position > 30);
+                second.Stop(); micMuted = false; RefreshCompact(); Film("b");
+                Check("tolta la terza, si riattacca", bubbles[0].Position == 0);
+                playing = false; StopTimer();
+            }
         end: ;
         }
         catch (Exception ex) { log.AppendLine("ERRORE " + ex); }
@@ -1114,6 +1393,184 @@ class DarkMenu : WF.ProfessionalColorTable
     public override System.Drawing.Color SeparatorLight { get { return Bg; } }
     public override System.Drawing.Color CheckBackground { get { return Accent; } }
     public override System.Drawing.Color CheckSelectedBackground { get { return Accent; } }
+}
+
+// Una goccia che si stacca dal fianco della notch. Notch e goccia sono un'unica superficie liquida (due distanze fuse tra loro):
+// il fianco si gonfia, il collo si assottiglia e cede, poi goccia e fianco oscillano e si calmano. A riposo non si anima e non consuma nulla.
+class Bubble
+{
+    const double R = 12, Exit = 13, Rest = 15, Travel = 2 * R + 16, Blend = 15;
+    readonly int side;
+    readonly Spring move = new Spring(0), blend = new Spring(0), squash = new Spring(0), dent = new Spring(0);
+    bool joined = true;
+    public readonly Grid Face = new Grid { Width = 18, Height = 18, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    public readonly Border Cover = new Border { CornerRadius = new CornerRadius(9) };
+    public readonly Path Icon = new Path { Width = 16, Height = 16, RenderTransformOrigin = new Point(.5, .5), RenderTransform = new ScaleTransform(.8, .8), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    readonly TranslateTransform place = new TranslateTransform();
+    readonly ScaleTransform size = new ScaleTransform(1, 1, 9, 9);
+    public string Activity;
+    Point center;
+
+    public Bubble(int side)
+    {
+        this.side = side;
+        Face.Children.Add(Cover); Face.Children.Add(Icon);
+        var t = new TransformGroup(); t.Children.Add(size); t.Children.Add(place);
+        Face.RenderTransform = t;
+    }
+
+    public void Aim(bool allowed) { move.Target = allowed && Activity != null ? Travel : 0; }
+    public bool Contains(Point p) { return move.X > R && (p - center).Length < R + 4; }
+    public double Position { get { return move.X; } }
+
+    static double Ease(double s) { s = Math.Max(0, Math.Min(1, s)); return s * s * (3 - 2 * s); }
+    double Radius { get { return R * (.5 + .5 * Ease(move.X / 40)); } }
+    // Esce ed entra dal tratto dritto del fianco, sopra l'angolo curvo; da libera si centra sull'altezza della notch
+    double Y { get { return Exit + (Rest - Exit) * Ease((move.X - 22) / 20); } }
+
+    public bool Step(double dt)
+    {
+        bool go = move.Target > 0;
+        double gap = move.X - R - Radius - squash.X;
+        if (joined && go && gap > blend.X / 2 && gap > 4)
+        {
+            // Il collo cede: la goccia scatta via e il fianco rientra di colpo
+            joined = false; move.V += 45; dent.V = -95;
+        }
+        else if (!joined && !go && gap < 2.5)
+        {
+            // Si toccano: la tensione le unisce e l'urto fa gonfiare il fianco
+            joined = true; blend.V = 420; dent.V = 70;
+        }
+        blend.Target = joined ? Blend * Ease(move.X / 14) : 0;
+        squash.Target = joined && go ? 1.9 * Ease((gap + 8) / 12) : 0;
+        // Finche' e' attaccata il liquido la trattiene, poi e' libera
+        bool a = !go ? move.Step(dt, 75, 14.5) : joined ? move.Step(dt, 62, 12.5) : move.Step(dt, 150, 15);
+        bool b = blend.Step(dt, joined ? 520 : 900, joined ? 40 : 60), c = squash.Step(dt, 620, 11), d = dent.Step(dt, 560, 15);
+        if (!go && move.X < 0) { move.X = 0; move.V = 0; }
+        if (!go && move.X == 0) joined = true;
+        return a | b | c | d;
+    }
+
+    // wall: il fianco della notch da cui si stacca; H, corner e flare descrivono la sua sagoma
+    public Geometry Join(Geometry notch, double wall, double H, double corner, double flare)
+    {
+        double x = move.X, r = Radius, cu = x - R, rx = r + squash.X, ry = r - squash.X * .75;
+        center = new Point(wall + side * cu, Y);
+        Face.Visibility = x > R ? Visibility.Visible : Visibility.Collapsed;
+        if (x <= .3 && dent.X == 0) return notch;
+        double show = Ease((x - R - 3) / 14);
+        Face.Opacity = show;
+        size.ScaleX = r / R * (.55 + .45 * show) * (1 + (rx / r - 1) * .5); size.ScaleY = r / R * (.55 + .45 * show) * (1 + (ry / r - 1) * .5);
+        place.X = center.X - 9; place.Y = center.Y - 9;
+
+        Geometry all;
+        if (!joined && blend.X == 0 && dent.X == 0)
+            all = Geometry.Combine(notch, new EllipseGeometry(center, rx, ry), GeometryCombineMode.Union, null);
+        else
+        {
+            wallAt = wall;
+            var liquid = Surface(cu, center.Y, rx, ry, H, corner, flare);
+            // Se il fianco rientra, il pezzo di notch originale lascia il posto a quello liquido
+            if (dent.X < 0 && H < 40)
+                notch = Geometry.Combine(notch, new RectangleGeometry(new Rect(new Point(wall - side * 14, -1), new Point(wall + side * 12, H + 2))), GeometryCombineMode.Exclude, null);
+            all = Geometry.Combine(notch, liquid, GeometryCombineMode.Union, null);
+        }
+        all.Freeze();
+        return all;
+    }
+
+    const int Left = -36, Top = -4, Cols = 104, Rows = 52;
+    readonly double[,] field = new double[Cols + 1, Rows + 1];
+
+    // Contorno della superficie fusa, in coordinate (distanza dal fianco, altezza)
+    Geometry Surface(double cu, double cy, double rx, double ry, double H, double corner, double flare)
+    {
+        // Profilo del fianco: raccordo in alto, tratto dritto, angolo in basso
+        double p = corner * 1.35, q = corner * .331;
+        var side0 = new List<Point>();
+        for (int i = 0; i <= 6; i++) { double s = i / 6.0; side0.Add(new Point(flare * (1 - s) * (1 - s), flare * s * s)); }
+        for (int i = 0; i <= 12; i++)
+        {
+            double s = i / 12.0, n = 1 - s;
+            side0.Add(new Point(-(3 * n * s * s * q + s * s * s * p), H - (n * n * n * p + 3 * n * n * s * q)));
+        }
+        side0.Add(new Point(Left - 30, H));
+
+        for (int j = 0; j <= Rows; j++)
+        {
+            double y = Top + j, push = dent.X * Math.Exp(-Math.Pow((y - Exit) / 8, 2));
+            double edge = Edge(side0, y), k = blend.X * (.12 + .88 * Ease((y - 1) / 9)) * (1 - .7 * Ease((y - 17) / 11)); // in alto si fonde poco: niente ganci col bordo dello schermo; in basso idem, l'angolo resta fermo
+            for (int i = 0; i <= Cols; i++)
+            {
+                if (i == 0 || j == 0 || i == Cols || j == Rows) { field[i, j] = 1; continue; }
+                double u = Left + i, v = u - push, best = double.MaxValue;
+                for (int m = 1; m < side0.Count; m++) best = Math.Min(best, Distance(v, y, side0[m - 1], side0[m]));
+                double a = Math.Sqrt(best); if (y < H && v < edge) a = -a;
+                // Distanza (approssimata) dalla goccia
+                double ex = (u - cu) / rx, ey = (y - cy) / ry, len = Math.Sqrt(ex * ex + ey * ey);
+                double b = len < 1e-3 ? -ry : len * (len - 1) / Math.Sqrt(ex * ex / rx / rx + ey * ey / ry / ry);
+                double near = k > .01 ? Math.Max(0, k - Math.Abs(a - b)) / k : 0;
+                field[i, j] = Math.Min(a, b) - near * near * k / 4;
+            }
+        }
+        return Outline();
+    }
+
+    static double Edge(List<Point> s, double y)
+    {
+        if (y <= s[0].Y) return s[0].X;
+        for (int m = 1; m < s.Count; m++) if (y <= s[m].Y && s[m].Y > s[m - 1].Y) return s[m - 1].X + (s[m].X - s[m - 1].X) * (y - s[m - 1].Y) / (s[m].Y - s[m - 1].Y);
+        return s[s.Count - 1].X;
+    }
+
+    static double Distance(double x, double y, Point a, Point b)
+    {
+        double dx = b.X - a.X, dy = b.Y - a.Y, l = dx * dx + dy * dy;
+        double s = l < 1e-9 ? 0 : Math.Max(0, Math.Min(1, ((x - a.X) * dx + (y - a.Y) * dy) / l));
+        double ex = x - a.X - s * dx, ey = y - a.Y - s * dy;
+        return ex * ex + ey * ey;
+    }
+
+    // Marching squares: segue la linea dove il campo vale zero
+    Geometry Outline()
+    {
+        var next = new Dictionary<int, int>(); var at = new Dictionary<int, Point>();
+        int[] cx = { 0, 1, 1, 0 }, cy = { 0, 0, 1, 1 };
+        for (int j = 0; j < Rows; j++) for (int i = 0; i < Cols; i++)
+        {
+            int start = -1, first = -1;
+            for (int e = 0; e < 8; e++)
+            {
+                int m = e % 4, n = (m + 1) % 4;
+                double a = field[i + cx[m], j + cy[m]], b = field[i + cx[n], j + cy[n]];
+                if ((a < 0) == (b < 0)) continue;
+                int id = m == 0 ? Id(i, j, 0) : m == 1 ? Id(i + 1, j, 1) : m == 2 ? Id(i, j + 1, 0) : Id(i, j, 1);
+                if (a < 0) { if (e < 4 || start < 0 && first < 0) start = id; }
+                else if (start >= 0)
+                {
+                    next[start] = id; start = -1; first = id;
+                }
+                double s = a / (a - b);
+                at[id] = new Point(Left + i + cx[m] + s * (cx[n] - cx[m]), Top + j + cy[m] + s * (cy[n] - cy[m]));
+                if (e >= 4 && start < 0) break;
+            }
+        }
+        var g = new StreamGeometry { FillRule = FillRule.Nonzero };
+        using (var c = g.Open())
+            while (next.Count > 0)
+            {
+                int k = 0; foreach (var key in next.Keys) { k = key; break; }
+                var line = new List<Point>(); int to;
+                while (next.TryGetValue(k, out to)) { next.Remove(k); line.Add(Place(at[k])); k = to; }
+                c.BeginFigure(line[0], true, true); c.PolyLineTo(line, true, true);
+            }
+        return g;
+    }
+
+    static int Id(int i, int j, int kind) { return (j * (Cols + 1) + i) * 2 + kind; }
+    double wallAt;
+    Point Place(Point p) { return new Point(wallAt + side * p.X, p.Y); }
 }
 
 // Superficie che si riempie di liquido. L'onda si muove solo se e' visibile e riempita a meta': altrimenti non consuma nulla.
@@ -1259,6 +1716,7 @@ static class Native
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
     [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, int mods, int key);
     [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint s);
     [DllImport("kernel32.dll")] public static extern ulong GetTickCount64();
@@ -1295,7 +1753,7 @@ static class Audio
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IEnumerator
     {
-        void EnumAudioEndpoints();
+        void EnumAudioEndpoints(int flow, int state, out ICollection list);
         [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IDevice device);
     }
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -1303,7 +1761,10 @@ static class Audio
     {
         void Activate([MarshalAs(UnmanagedType.LPStruct)] Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o);
         void OpenPropertyStore(int access, out IStore store);
+        void GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
     }
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ICollection { void GetCount(out int n); void Item(int i, out IDevice d); }
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IStore { void GetCount(); void GetAt(); void GetValue(ref Key key, out Variant v); }
     [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -1354,6 +1815,46 @@ static class Audio
     public static bool? GetMute(int flow) { return With<bool?>(flow, null, delegate(IVolume v) { bool m; v.GetMute(out m); return m; }); }
     public static void SetMute(int flow, bool m) { With(flow, 0, delegate(IVolume v) { v.SetMute(m, Guid.Empty); return 0; }); }
 
+    // Tutti i microfoni attivi: un programma potrebbe usarne uno diverso da quello predefinito.
+    // Alla riattivazione tornano attivi solo quelli spenti da qui, non quelli che erano gia' muti.
+    static readonly HashSet<string> mutedHere = new HashSet<string>();
+    public static void MuteMics(bool mute)
+    {
+        bool known = mutedHere.Count > 0;
+        EachMic(delegate(string id, IVolume v)
+        {
+            bool m; v.GetMute(out m);
+            if (mute && !m) { v.SetMute(true, Guid.Empty); mutedHere.Add(id); }
+            if (!mute && m && mutedHere.Contains(id)) v.SetMute(false, Guid.Empty);
+        });
+        if (mute) return;
+        mutedHere.Clear();
+        if (!known || GetMute(Input) == true) SetMute(Input, false);
+    }
+    static int EachMic(Action<string, IVolume> f)
+    {
+        int n = 0, ok = 0;
+        try
+        {
+            ICollection list;
+            ((IEnumerator)new Enumerator()).EnumAudioEndpoints(Input, 1, out list);
+            list.GetCount(out n);
+            for (int i = 0; i < n; i++)
+                try
+                {
+                    IDevice d; string id; object o;
+                    list.Item(i, out d); d.GetId(out id);
+                    d.Activate(typeof(IVolume).GUID, 23, IntPtr.Zero, out o);
+                    f(id, (IVolume)o); ok++;
+                }
+                catch { }
+        }
+        catch { }
+        return ok;
+    }
+    // Per le prove: riscrive a ogni microfono lo stato che ha gia'
+    public static int RewriteMics() { return EachMic(delegate(string id, IVolume v) { bool m; v.GetMute(out m); v.SetMute(m, Guid.Empty); }); }
+
     public static string OutputName()
     {
         try
@@ -1400,4 +1901,31 @@ static class Audio
             }
         return false;
     }
+}
+
+// Preferenze in un file di testo accanto al programma
+class Prefs
+{
+    readonly Dictionary<string, string> v = new Dictionary<string, string>();
+    readonly string file;
+    public Prefs(string file)
+    {
+        this.file = file;
+        if (file != null && File.Exists(file))
+            try { foreach (var l in File.ReadAllLines(file)) { int i = l.IndexOf('='); if (i > 0) v[l.Substring(0, i)] = l.Substring(i + 1); } } catch { }
+    }
+    public string this[string k]
+    {
+        get { string s; return v.TryGetValue(k, out s) ? s : null; }
+        set
+        {
+            if (value == null) v.Remove(k); else v[k] = value;
+            if (file == null) return;
+            var lines = new List<string>();
+            foreach (var p in v) lines.Add(p.Key + "=" + p.Value);
+            try { File.WriteAllLines(file, lines); } catch { }
+        }
+    }
+    public bool On(string k) { return this[k] != "no"; } // tutto acceso se non lo spegni
+    public void Set(string k, bool on) { this[k] = on ? null : "no"; }
 }
