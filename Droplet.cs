@@ -112,7 +112,6 @@ partial class NotchWindow : Window
         Content = host;
         Application.Current.Resources[typeof(ToolTip)] = host.FindResource("Tip");
         cursor = RealCursor;
-        BuildBars();
         BuildSettings();
         BuildCapture();
         BuildClips();
@@ -200,14 +199,15 @@ partial class NotchWindow : Window
 
     // ---------- Forma e animazione ----------
 
-    bool HasActivity { get { return MusicShown || timerActive || Kept > 0 || transfers.Count > 0 || asking != null || unread || Busy != null || HudOn || MuteAlert || Recording || countdown > 0 || ShotOn; } }
+    bool HasActivity { get { return MusicShown || timerActive || Kept > 0 || transfers.Count > 0 || asking != null || unread || Busy != null || HudOn || MuteAlert || Recording || countdown > 0 || ShotOn || hinting; } }
 
     void Retarget()
     {
         double tw, th, tt = 6, tb = 12;
-        if (fullscreen && !open && !Recording && countdown == 0 && !ShotOn && flight == null && !(MuteAlert && prefs.On("muto.schermointero"))) { tw = 150; th = 0; }
+        if (fullscreen && !open && !Recording && countdown == 0 && !ShotOn && !hinting && flight == null && !(MuteAlert && prefs.On("muto.schermointero"))) { tw = 150; th = 0; }
         else if (open && Writing) { tw = OpenW; th = chatting ? ChatHeight : SearchHeight; tt = 14; tb = 30; }
         else if (open) { tw = OpenW; th = OpenH; tt = 14; tb = 36; }
+        else if (hinting) { tw = hintW; th = 30; }
         else if (HasActivity) { tw = 264; th = 30; }
         else if (maximized && prefs.On("assottiglia") && !hover) { tw = 150; th = 6; tt = 2; tb = 4; }
         else { tw = 180; th = 30; }
@@ -230,7 +230,7 @@ partial class NotchWindow : Window
         if (now == lastFrame) return;
         double dt = lastFrame == TimeSpan.Zero ? 1.0 / 60 : Math.Min(.033, (now - lastFrame).TotalSeconds);
         lastFrame = now;
-        double k = open ? 290 : 330, c = open ? 29 : 34;
+        double k = Pull, c = Drag_;
         bool a = w.Step(dt, k, c), b = h.Step(dt, k, c), d = top.Step(dt, k, c), f = bottom.Step(dt, k, c);
         bool drops = bubbles[0].Step(dt) | bubbles[1].Step(dt) | StepDrink(dt);
         Apply();
@@ -303,11 +303,11 @@ partial class NotchWindow : Window
         }
         else { SetDropHighlight(false); ShowAll(false); }
         HideFromCapture();
-        Fade(F<Grid>("Compact"), open ? 0 : 1, open ? 90 : 200, open ? 0 : 130);
+        Fade(F<Grid>("Compact"), open ? 0 : 1, open ? 70 : 190, open ? 0 : 120);
         if (Writing) { o.Visibility = Visibility.Collapsed; o.IsHitTestVisible = false; }
-        Fade(o, open ? 1 : 0, open ? 220 : 110, open ? 90 : 0);
+        if (open) Fade(o, 1, 210, 35); else Sink(o, 170);
         var blur = new System.Windows.Media.Effects.BlurEffect { Radius = open ? 14 : 0 };
-        var sharpen = new DoubleAnimation(open ? 0 : 10, TimeSpan.FromMilliseconds(open ? 300 : 120)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+        var sharpen = new DoubleAnimation(open ? 0 : 10, TimeSpan.FromMilliseconds(open ? 300 : 170)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
         sharpen.Completed += delegate { if (o.Effect == blur) o.Effect = null; };
         o.Effect = blur;
         blur.BeginAnimation(System.Windows.Media.Effects.BlurEffect.RadiusProperty, sharpen);
@@ -405,6 +405,7 @@ partial class NotchWindow : Window
             e.Effects = DropEffect(e);
             AddFiles((string[])e.Data.GetData(DataFormats.FileDrop));
         };
+        F<Button>("AllJpg").Click += delegate { ToJpg(files.FindAll(CanJpg).ToArray()); };
         F<Button>("ClearShelf").Click += delegate { files.Clear(); visiting.Clear(); RefreshShelf(); };
         F<ScrollViewer>("ShelfScroll").PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e)
         {
@@ -473,22 +474,23 @@ partial class NotchWindow : Window
         ShowAll(false);
         if (p == "Settings") ShowSettings(-1);
         BeginAnimation(CarouselProperty, new DoubleAnimation(carousel, TimeSpan.FromMilliseconds(320)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        bool hurry = Array.Exists(AllPages, delegate(string x) { var v = F<Grid>("Page" + x); return v.Visibility == Visibility.Visible && v.Opacity < .6; }); // rotella veloce: niente attese
         foreach (var name in AllPages)
         {
             var g = F<Grid>("Page" + name);
             var b = F<Button>("Tab" + name);
             bool on = name == p;
-            if (on && g.Visibility != Visibility.Visible)
+            if (on && (leaving.Remove(g) || g.Visibility != Visibility.Visible))
             {
-                g.Opacity = 0; Fade(g, 1, 200, 0);
+                Arrive(g, 180, open && !hurry ? 50 : 0);
                 var t = new TranslateTransform();
                 g.RenderTransform = t;
                 t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(move < 0 ? -18 : 18, 0, TimeSpan.FromMilliseconds(320)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
             }
-            g.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (on) g.Visibility = Visibility.Visible; else LeavePage(g, move);
             b.Background = on ? new SolidColorBrush(LagoonDeep) : Brushes.Transparent;
             b.Foreground = new SolidColorBrush(on ? Lagoon : Color.FromRgb(0xC7, 0xC7, 0xCC));
-            g.IsHitTestVisible = true;
+            g.IsHitTestVisible = on;
         }
     }
 
@@ -568,34 +570,6 @@ partial class NotchWindow : Window
 
     // ---------- Vista chiusa ----------
 
-    void BuildBars()
-    {
-        var p = F<StackPanel>("CBars");
-        for (int i = 0; i < 4; i++)
-            p.Children.Add(new Border
-            {
-                Width = 2.6, Height = 14, CornerRadius = new CornerRadius(1.3), Margin = new Thickness(1.1, 0, 1.1, 0),
-                Background = Brushes.White, RenderTransformOrigin = new Point(.5, .5), RenderTransform = new ScaleTransform(1, .3)
-            });
-    }
-
-    bool barsOn;
-    void AnimateBars(bool on)
-    {
-        if (on == barsOn) return;
-        barsOn = on;
-        var kids = F<StackPanel>("CBars").Children;
-        for (int i = 0; i < kids.Count; i++)
-        {
-            var s = (ScaleTransform)((Border)kids[i]).RenderTransform;
-            if (!on) { s.BeginAnimation(ScaleTransform.ScaleYProperty, null); continue; }
-            var a = new DoubleAnimation(.25, i % 2 == 0 ? 1 : .8, TimeSpan.FromMilliseconds(new[] { 420, 310, 520, 370 }[i]))
-            { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
-            Timeline.SetDesiredFrameRate(a, 24);
-            s.BeginAnimation(ScaleTransform.ScaleYProperty, a);
-        }
-    }
-
     // Ordine di importanza: microfono muto, timer, musica, ripiano. Le prime due attivita' stanno nella notch, le altre nelle gocce.
     void RefreshCompact()
     {
@@ -624,9 +598,9 @@ partial class NotchWindow : Window
         string shape = null, label = null;
         Color tint = Lagoon, textTint = Colors.White;
         bool bars = false, art = false;
-        bool shot = ShotOn && !HudOn;
+        bool shot = (ShotOn || hinting) && !HudOn, failed = shot && !hinting && captureError != null;
         // A sinistra: di cosa si tratta
-        if (shot) { if (captureError == null && noteIcon != null) { shape = noteIcon; tint = Lagoon; } }
+        if (shot) { if (!hinting && captureError == null && noteIcon != null) { shape = noteIcon; tint = Lagoon; } }
         else if (HudOn) shape = hudVolume > 0 ? "SpeakerIcon" : "SpeakerOffIcon";
         else if (mute) { shape = "MicOffIcon"; tint = Coral; }
         else if (music) art = true;
@@ -636,8 +610,7 @@ partial class NotchWindow : Window
         else if (shelf) shape = "FolderIcon";
         else if (timer) { shape = "TimerIcon"; tint = Amber; }
         // A destra: il dettaglio
-        if (shot) { if (captureError != null) { label = captureError; textTint = Coral; } }
-        else if (HudOn) { }
+        if (shot || HudOn) { }
         else if (rec) label = countdown > 0 ? countdown.ToString() : Fmt(recorder.Elapsed);
         else if (timer) { label = Fmt(Remaining); textTint = Amber; }
         else if (down) label = TransferLabel();
@@ -650,33 +623,38 @@ partial class NotchWindow : Window
         bool plain = !shot && !HudOn && !rec, bar = plain && down && !timer && TransferPart() >= 0;
         leftAct = shot ? (noteIcon == "TextIcon" ? "text" : visiting.Count > 0 ? "files" : null) : rec ? "rec" : mute ? "mute" : music ? "music" : down ? "down" : chat ? "ai" : agent ? "agent" : shelf ? "files" : timer ? "timer" : null;
         rightAct = shot ? leftAct : rec ? "rec" : timer ? "timer" : down ? "down" : chat ? "ai" : agent ? "agent" : shelf ? "files" : music ? "music" : mute ? "mute" : null;
+        string key = hinting ? "hint" : shot ? (failed ? captureError : noteIcon + note) : HudOn ? "hud" : leftAct + "/" + rightAct + (chat && unread) + (agent && Busy.Waiting); bool same = key == seenKey;
+        bool empty = !shot && !HudOn && leftAct == null && rightAct == null;
+        if (!same) { seenKey = key; Ghost(!wasEmpty, !empty); wasEmpty = empty; }
         F<Grid>("CDown").Visibility = bar ? Visibility.Visible : Visibility.Collapsed;
         if (bar) F<Border>("CDownFill").Width = Math.Max(5, 96 * TransferPart());
         // Con il timer a destra, la percentuale sta accanto alla freccia
         bool alone = leftAct == "agent" && rightAct == "agent";
         F<TextBlock>("CSide").Visibility = plain && (down && timer && !mute || alone) ? Visibility.Visible : Visibility.Collapsed;
         if (down) F<TextBlock>("CSide").Text = TransferLabel(); else if (alone) F<TextBlock>("CSide").Text = Busy.Waiting ? Busy.Name : Busy.Doing;
-        bool dot = rec && !shot && !HudOn, done = shot && captureError == null;
+        bool dot = rec && !shot && !HudOn, done = shot && !hinting && captureError == null;
+        F<Grid>("CHint").Visibility = shot && hinting ? Visibility.Visible : Visibility.Collapsed;
         F<Ellipse>("CRec").Visibility = dot ? Visibility.Visible : Visibility.Collapsed;
         F<Ellipse>("CRec").Fill = new SolidColorBrush(Recording && recorder.Paused ? Color.FromRgb(0x8E, 0x8E, 0x93) : Coral);
         Pulse(Recording && !recorder.Paused);
-        F<Grid>("CCheck").Visibility = done ? Visibility.Visible : Visibility.Collapsed;
+        F<Grid>("CCheck").Visibility = done || failed ? Visibility.Visible : Visibility.Collapsed;
         F<Border>("CShot").Visibility = done && noteIcon == null ? Visibility.Visible : Visibility.Collapsed;
-        F<TextBlock>("CNote").Visibility = done && note != null ? Visibility.Visible : Visibility.Collapsed;
-        F<TextBlock>("CNote").Text = note ?? "";
-        F<TextBlock>("CNote").Margin = new Thickness(noteIcon != null ? 34 : 44, 0, 36, 0);
+        F<TextBlock>("CNote").Visibility = failed || done && note != null ? Visibility.Visible : Visibility.Collapsed;
+        F<TextBlock>("CNote").Text = failed ? captureError : note ?? "";
+        F<TextBlock>("CNote").Margin = new Thickness(failed ? 14 : noteIcon != null ? 34 : 44, 0, 36, 0);
         F<Path>("CIcon").Margin = new Thickness(dot ? 28 : 10, 0, 0, 0);
         var icon = F<Path>("CIcon"); var text = F<TextBlock>("CText");
         F<Border>("CArt").Visibility = art ? Visibility.Visible : Visibility.Collapsed;
         icon.Visibility = shape != null ? Visibility.Visible : Visibility.Collapsed;
         if (shape != null) { icon.Data = (Geometry)host.FindResource(shape); icon.Fill = new SolidColorBrush(tint); }
-        F<StackPanel>("CBars").Visibility = bars ? Visibility.Visible : Visibility.Collapsed;
+        F<Onda>("CBars").Visibility = bars ? Visibility.Visible : Visibility.Collapsed;
         text.Visibility = label != null ? Visibility.Visible : Visibility.Collapsed;
         if (label != null) { text.Text = label; text.Foreground = new SolidColorBrush(textTint); }
         F<Grid>("CHud").Visibility = HudOn ? Visibility.Visible : Visibility.Collapsed;
-        F<Border>("CHudFill").Width = 150 * Math.Max(0, Math.Min(1, hudVolume));
+        if (HudOn) Slide(F<Border>("CHudFill"), 150 * Math.Max(0, Math.Min(1, hudVolume)), same ? 140 : 0);
         F<Path>("CDrop").Visibility = HasActivity ? Visibility.Collapsed : Visibility.Visible;
-        AnimateBars(bars);
+        if (bars) F<Onda>("CBars").Fit(PxPerDip);
+        F<Onda>("CBars").Move(bars);
         Retarget();
     }
 
@@ -817,7 +795,8 @@ partial class NotchWindow : Window
 
     void RefreshMusic()
     {
-        bool any = !string.IsNullOrEmpty(title);
+        bool any = !string.IsNullOrEmpty(title), other = any && open && F<TextBlock>("Title").Text != title;
+        if (other) { F<Border>("ArtOld").Background = F<Border>("Art").Background; var old = F<Border>("ArtOld"); old.BeginAnimation(OpacityProperty, null); old.Opacity = 1; Fade(old, 0, 280, 0); Arrive(F<TextBlock>("Title"), 200, 0); Arrive(F<TextBlock>("Artist"), 200, 40); }
         F<TextBlock>("Title").Text = any ? title : "Niente in riproduzione";
         F<TextBlock>("Artist").Text = any ? artist : "Avvia un brano o un video: apparirà qui";
         F<StackPanel>("Controls").Visibility = any ? Visibility.Visible : Visibility.Collapsed;
@@ -829,9 +808,10 @@ partial class NotchWindow : Window
         F<Border>("CArt").Background = cover != null ? fill : new SolidColorBrush(Color.FromRgb(0x48, 0x48, 0x4A));
         F<Path>("ArtIcon").Visibility = cover != null ? Visibility.Collapsed : Visibility.Visible;
         var glow = F<Ellipse>("Glow");
-        glow.Fill = new SolidColorBrush(tint);
+        var had = glow.Fill as SolidColorBrush; var light = new SolidColorBrush(had != null ? had.Color : tint); glow.Fill = light;
+        light.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(tint, TimeSpan.FromMilliseconds(other ? 300 : 0)));
         glow.Visibility = cover != null ? Visibility.Visible : Visibility.Collapsed;
-        foreach (Border b in F<StackPanel>("CBars").Children) b.Background = new SolidColorBrush(tint);
+        F<Onda>("CBars").Tint = tint;
         UpdateProgress();
         UpdateSecondTimer();
         RefreshCompact();
@@ -913,10 +893,13 @@ partial class NotchWindow : Window
             if (v.Parent != null) ((Panel)v.Parent).Children.Remove(v);
             items.Children.Add(v);
         }
-        foreach (var p in files) items.Children.Add(Tile(p));
+        foreach (var p in files) { var tile = Tile(p); items.Children.Add(tile); if (open && page == "Shelf" && !onShelf.Contains(p)) Bloom(tile); }
+        onShelf = new HashSet<string>(files);
         F<StackPanel>("ShelfEmpty").Visibility = files.Count + transfers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         SaveShelf();
         F<Button>("ClearShelf").Visibility = files.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        bool many = files.FindAll(CanJpg).Count > 1; F<Button>("AllJpg").Visibility = many ? Visibility.Visible : Visibility.Collapsed;
+        F<Button>("ClearShelf").Margin = new Thickness(0, many ? 38 : 0, 12, 0);
         RefreshCompact();
     }
 
@@ -929,9 +912,10 @@ partial class NotchWindow : Window
             Text = System.IO.Path.GetFileName(path.TrimEnd('\\')), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis,
             TextAlignment = TextAlignment.Center, Margin = new Thickness(4, 6, 4, 0)
         });
+        var face = new Grid(); face.Children.Add(sp); if (CanJpg(path)) face.Children.Add(JpgBadge(path));
         var tile = new Border
         {
-            Child = sp, Width = 80, Height = 88, CornerRadius = new CornerRadius(12), Background = Brushes.Transparent, Cursor = Cursors.Hand,
+            Child = face, Width = 80, Height = 88, CornerRadius = new CornerRadius(12), Background = Brushes.Transparent, Cursor = Cursors.Hand,
             ToolTip = path + "\nTrascina per copiarlo, doppio clic per aprirlo, clic centrale per toglierlo"
         };
         tile.MouseEnter += delegate { tile.Background = new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2E)); };
@@ -1247,6 +1231,8 @@ partial class NotchWindow : Window
             if (part == "4") goto fourth;
             if (part == "5") { await TestCapture(); goto end; }
             if (part == "10") { await TestAi(); goto end; }
+            if (part == "17") { await TestNew(); goto end; }
+            if (part == "16") { await TestHint(); goto end; }
             if (part == "13") { await TestEdit(); goto end; }
             if (part == "15") { await TestTongues(); goto end; }
             if (part == "14") { await TestEditLive(); goto end; }
@@ -1630,7 +1616,7 @@ class Liquid : FrameworkElement
         double now = (double)GetValue(PhaseProperty);
         if (!on) { BeginAnimation(PhaseProperty, null); SetValue(PhaseProperty, now); return; }
         var a = new DoubleAnimation(now, now + 2 * Math.PI, TimeSpan.FromSeconds(3.2)) { RepeatBehavior = RepeatBehavior.Forever };
-        Timeline.SetDesiredFrameRate(a, 30);
+        Timeline.SetDesiredFrameRate(a, 60);
         BeginAnimation(PhaseProperty, a);
     }
 

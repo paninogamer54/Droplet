@@ -464,6 +464,7 @@ partial class NotchWindow
 
     void Downloaded(string[] paths)
     {
+        paths = Array.FindAll(paths, delegate(string p) { lock (made) return !made.Contains(p); }); if (paths.Length == 0) return;
         var kept = Array.FindAll(paths, ForShelf);
         foreach (var p in kept) AddVisitor(p);
         // A schermo intero, o mentre stai facendo altro con la notch, arriva in silenzio

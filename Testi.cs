@@ -162,15 +162,21 @@ partial class NotchWindow
         if (chatting || searching || capturing || countdown > 0 || grabbing) return;
         var from = Native.GetForegroundWindow(); if (from == IntPtr.Zero || from == hwnd) return;
         string app, id; Front.Describe(from, out app, out id);
-        bool terminal = Terminals.Contains(app ?? ""); string why = "Seleziona prima un testo", text = null;
-        grabbing = true;
+        bool hintSaid = false, terminal = Terminals.Contains(app ?? ""); string why = null, text = null;
+        grabbing = true; HintSoon();
         try
         {
             if (await KeysUp() && Native.GetForegroundWindow() == from)
             {
                 var old = Keep(); uint seq = GetClipboardSequenceNumber();
                 Press(terminal || Mixed.Contains(app ?? "") ? 0x2D : 0x43);
-                for (int i = 0; i < 35 && GetClipboardSequenceNumber() == seq; i++) await Task.Delay(20);
+                // Quasi tutte le app rispondono subito. Dopo un attimo lo si dice, ma si resta in ascolto per quelle lente
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                while (clock.ElapsedMilliseconds < 900 && GetClipboardSequenceNumber() == seq)
+                {
+                    if (!hintSaid && clock.ElapsedMilliseconds > 320) { hintSaid = true; SayHint(); }
+                    await Task.Delay(15);
+                }
                 if (GetClipboardSequenceNumber() != seq)
                 {
                     await Task.Delay(40);
@@ -191,7 +197,12 @@ partial class NotchWindow
         finally { grabbing = false; }
         if (text != null && Service.LooksLikeKey(text)) { text = null; why = "È una chiave: non la mando"; }
         if (text != null && text.Length > MaxPassage) { text = null; why = "Troppo lungo: selezionane meno"; }
-        if (string.IsNullOrWhiteSpace(text)) { Fail(why); return; }
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            if (why != null) { EndHint(); Fail(why); } else if (!hintSaid) SayHint();
+            return;
+        }
+        EndHint();
         StartEdit(text, from, terminal);
     }
 

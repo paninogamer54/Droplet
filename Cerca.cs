@@ -58,10 +58,10 @@ partial class NotchWindow
         if (chatting) StopChat(false);
         searching = true;
         if (testDir == null) index.Refresh(20); // cio' che hai appena creato si trova comunque: l'indice si rifa' mentre scrivi
-        hits = new List<Hit>(); answered = ""; ShowHits();
+        hits = new List<Hit>(); answered = ""; foreach (var r in rows) r.Hide(); ShowHits();
         F<TextBox>("SearchBox").Text = "";
         host.Height = 420; F<Grid>("Chat").Visibility = Visibility.Collapsed;
-        var g = F<Grid>("Search"); g.Visibility = Visibility.Visible; g.IsHitTestVisible = true; Fade(g, 1, 180, 40);
+        var g = F<Grid>("Search"); g.Visibility = Visibility.Visible; g.IsHitTestVisible = true; Fade(g, 1, 180, 10);
         if (open) Retarget(); else SetOpen(true);
         var o = F<Grid>("Open"); o.IsHitTestVisible = false; Fade(o, 0, 80, 0);
         // Solo per scrivere la notch prende la tastiera; alla chiusura la restituisce a chi l'aveva
@@ -72,7 +72,7 @@ partial class NotchWindow
     {
         if (!searching) return;
         searching = false; searchTurn++;
-        var g = F<Grid>("Search"); g.IsHitTestVisible = false; Fade(g, 0, 90, 0);
+        var g = F<Grid>("Search"); g.IsHitTestVisible = false; Sink(g, 170);
         StepAside(.7); Retarget();
         LeaveKeyboard(giveBack);
         Settle(g);
@@ -96,9 +96,10 @@ partial class NotchWindow
 
     void ShowHits()
     {
-        for (int i = 0; i < rows.Count; i++) if (i < hits.Count) rows[i].Show(hits[i], answered, Dispatcher); else rows[i].View.Visibility = Visibility.Collapsed;
+        for (int i = 0; i < rows.Count; i++) if (i < hits.Count) rows[i].Show(hits[i], answered, Dispatcher); else rows[i].Leave();
         var none = F<TextBlock>("SearchNone");
-        none.Visibility = answered.Length > 0 && hits.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        bool nothing = answered.Length > 0 && hits.Count == 0; if (nothing && none.Visibility != Visibility.Visible) Arrive(none, 160, 110);
+        none.Visibility = nothing ? Visibility.Visible : Visibility.Collapsed;
         none.Text = index.Building && !index.Ready ? "Sto guardando i dischi per la prima volta, un attimo…" : "Nessun file con questo nome";
         Choose_(chosen);
         if (searching) Retarget();
@@ -175,6 +176,16 @@ class HitRow
         foreach (UIElement e in new UIElement[] { back, icon, words, when, Reveal }) View.Children.Add(e);
     }
 
+    // Le righe di troppo svaniscono mentre la notch si accorcia: togliendole subito resterebbe una pancia nera
+    bool going;
+    public void Leave()
+    {
+        if (going || View.Visibility != Visibility.Visible) return;
+        going = true; var a = new System.Windows.Media.Animation.DoubleAnimation(0, TimeSpan.FromMilliseconds(150)) { EasingFunction = new System.Windows.Media.Animation.QuadraticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn } };
+        a.Completed += delegate { if (going) Hide(); }; View.BeginAnimation(UIElement.OpacityProperty, a);
+    }
+    public void Hide() { going = false; View.Visibility = Visibility.Collapsed; }
+
     public void Chosen(bool on)
     {
         back.Opacity = on ? 1 : 0;
@@ -184,6 +195,7 @@ class HitRow
 
     public async void Show(Hit h, string query, System.Windows.Threading.Dispatcher ui)
     {
+        if (going || View.Visibility != Visibility.Visible) { going = false; NotchWindow.Arrive(View, 120, 0); }
         View.Visibility = Visibility.Visible; app = h.App || h.Go != null;
         Mark(h.Name, query);
         where.Text = h.App ? "App" : h.Go != null ? h.Where : Friendly(h.Where); when.Text = app ? "" : Age(h.Changed);

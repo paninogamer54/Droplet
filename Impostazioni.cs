@@ -68,7 +68,9 @@ partial class NotchWindow
             all.Visibility = Visibility.Visible; all.IsHitTestVisible = true;
         }
         else all.IsHitTestVisible = false;
-        Fade(all, on ? 1 : 0, on ? 160 : 110, 0); Fade(now, on ? 0 : 1, on ? 90 : 180, 0); now.IsHitTestVisible = !on;
+        // Prima esce la vecchia, poi entra la nuova: insieme si leggerebbero una sull'altra
+        if (on) Arrive(all, 160, 40); else Fade(all, 0, 70, 0);
+        Fade(now, on ? 0 : 1, on ? 70 : 180, on ? 0 : 50); now.IsHitTestVisible = !on;
         if (on)
         {
             var s = new ScaleTransform(.94, .94); all.RenderTransformOrigin = new Point(1, .5); all.RenderTransform = s;
@@ -244,6 +246,11 @@ partial class NotchWindow
             var name = p; double s = Match(Plain(PageName(p)), Plain(PageWords(p)), q);
             if (s > 0) l.Add(new Hit { Name = PageName(p), Path = "droplet:" + p, Where = "Sezione di Droplet", Own = IconOf(p), Score = s + 1, Go = delegate { OpenPage(name); GoTo(name); } });
         }
+        foreach (var a in Doable)
+        {
+            var one = a; double s = Match(Plain(a[0]), a[1], q);
+            if (s > 0) l.Add(new Hit { Name = a[0], Path = "droplet:fai:" + a[0], Where = "Azione di Droplet", Own = Icon(a[2]), Score = s + .5, Go = delegate { if (one[2] == "InkIcon") PickColor(); else SeeScreen(); } });
+        }
         foreach (var x in settings)
         {
             var one = x; double s = Match(Plain(x.Name), "", q);
@@ -252,6 +259,7 @@ partial class NotchWindow
         l.Sort(delegate(Hit a, Hit b) { return b.Score.CompareTo(a.Score); });
         return l.Count > 2 ? l.GetRange(0, 2) : l;
     }
+    static readonly string[][] Doable = { new[] { "Contagocce", "colore colori pipetta hex", "InkIcon" }, new[] { "Chiedi sullo schermo", "vedi immagine domanda ai", "AreaIcon" } };
     static string Plain(string s)
     {
         var b = new System.Text.StringBuilder();

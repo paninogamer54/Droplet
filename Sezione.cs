@@ -20,7 +20,7 @@ partial class NotchWindow
     const double MiniW = 192, MiniH = 108;
     readonly RectangleGeometry miniRegion = new RectangleGeometry(new Rect(2, 2, MiniW - 4, MiniH - 4), 5, 5);
     readonly TranslateTransform modeThumb = new TranslateTransform();
-    readonly Liquid[] shutters = { new Liquid(Lagoon, 14, .5), new Liquid(Coral, 14, .5), new Liquid(Color.FromRgb(0xB0, 0xB0, 0xB8), 14, .3), new Liquid(Color.FromRgb(0xB0, 0xB0, 0xB8), 14, .3), new Liquid(Coral, 14, .5) };
+    readonly Liquid[] shutters = { new Liquid(Lagoon, 14, .5), new Liquid(Coral, 14, .5), new Liquid(Color.FromRgb(0xB0, 0xB0, 0xB8), 14, .3), new Liquid(Color.FromRgb(0xB0, 0xB0, 0xB8), 14, .3), new Liquid(Coral, 14, .5), new Liquid(Color.FromRgb(0xB0, 0xB0, 0xB8), 14, .3) };
     int captureMode;             // 0 schermo, 1 finestra, 2 area
     Int32Rect? lastArea;
     bool capturing;              // si sta scegliendo o contando: niente seconda cattura
@@ -54,8 +54,8 @@ partial class NotchWindow
             g.ToolTip = names[i];
             g.MouseLeftButtonDown += delegate { SetCaptureMode(m); };
         }
-        var buttons = new[] { "Shoot", "Record", "ReadText", "RecPause", "RecStop" };
-        for (int i = 0; i < 5; i++)
+        var buttons = new[] { "Shoot", "Record", "ReadText", "RecPause", "RecStop", "PickInk" };
+        for (int i = 0; i < 6; i++)
         {
             var liquid = shutters[i]; var b = F<Button>(buttons[i]);
             F<Grid>(buttons[i] + "Liquid").Children.Add(liquid);
@@ -65,6 +65,7 @@ partial class NotchWindow
         F<Button>("Shoot").Click += async delegate { await Shoot(captureMode); };
         F<Button>("Record").Click += async delegate { await StartRecording(captureMode); };
         F<Button>("ReadText").Click += async delegate { await CopyText(captureMode); };
+        F<Button>("PickInk").Click += delegate { PickColor(); };
         F<Button>("RecPause").Click += delegate { if (Recording) { recorder.TogglePause(); RefreshRecording(); } };
         F<Button>("RecStop").Click += delegate { StopRecording(); };
         int mode;
@@ -290,7 +291,7 @@ partial class NotchWindow
             var small = new TransformedBitmap(img, new ScaleTransform(Math.Min(1, 84.0 / img.PixelWidth), Math.Min(1, 84.0 / img.PixelWidth)));
             F<Border>("CShot").Background = new ImageBrush(small) { Stretch = note != null ? Stretch.Uniform : Stretch.UniformToFill };
         }
-        if (captureError == null) Verdict(F<Grid>("CCheck"), true);
+        Verdict(F<Grid>("CCheck"), captureError == null);
         RefreshCompact();
         await Task.Delay(Math.Max(1, (int)(until - DateTime.Now).TotalMilliseconds + 30));
         if (!ShotOn) { captureError = null; RefreshCompact(); }

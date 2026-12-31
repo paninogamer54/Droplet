@@ -50,6 +50,8 @@ partial class NotchWindow
             if (PickKey(e)) return;
             if (passage != null) { EditKeys(e); return; }
             if (e.Key == Key.Enter) { e.Handled = true; AskAi(box.Text); }
+            else if (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && asking == null && PasteShot()) e.Handled = true;
+            else if (e.Key == Key.Back && shot != null && box.Text.Length == 0) { e.Handled = true; Attach(null); }
             else if (e.Key == Key.Escape) { e.Handled = true; if (asking != null) StopAsking(); else StopChat(true); }
             else if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; NewTalk(); }
             else if (e.Key == Key.PageDown || e.Key == Key.PageUp) { e.Handled = true; var v = F<ScrollViewer>("ChatScroll"); v.ScrollToVerticalOffset(v.VerticalOffset + (e.Key == Key.PageDown ? 180 : -180)); }
@@ -61,7 +63,7 @@ partial class NotchWindow
             else if (e.Key == Key.Escape) { e.Handled = true; EnterKey(false); }
         };
         F<Border>("ChatChip").MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; Choose(!choosing); };
-        WireChoice(); BuildEdit();
+        WireChoice(); BuildEdit(); BuildSee();
         F<Button>("UseLocal").Click += delegate { UseLocal(); };
         F<Button>("UseKey").Click += delegate { EnterKey(true); };
         F<Button>("AiPill").Click += delegate { StartChat(); };
@@ -95,7 +97,7 @@ partial class NotchWindow
         if (searching) StopSearch(false);
         chatting = true; if (passage == null) unread = false; enteringKey = false; searchTurn++; // ferma la chiusura ritardata della ricerca
         host.Height = 420;
-        var g = F<Grid>("Chat"); g.Visibility = Visibility.Visible; g.IsHitTestVisible = true; Fade(g, 1, 180, 40);
+        var g = F<Grid>("Chat"); g.Visibility = Visibility.Visible; g.IsHitTestVisible = true; Fade(g, 1, 180, 10);
         F<Grid>("Search").Visibility = Visibility.Collapsed;
         RefreshAi();
         if (open) Retarget(); else SetOpen(true);
@@ -109,7 +111,7 @@ partial class NotchWindow
         if (!chatting) return;
         if (choosing) Choose(false);
         chatting = enteringKey = false; CloseEdit(); F<PasswordBox>("KeyBox").Clear();
-        var g = F<Grid>("Chat"); g.IsHitTestVisible = false; Fade(g, 0, 90, 0);
+        var g = F<Grid>("Chat"); g.IsHitTestVisible = false; Sink(g, 170);
         StepAside(.7); Retarget(); LeaveKeyboard(giveBack); RefreshAi(); RefreshCompact();
         Settle(g);
     }
@@ -140,7 +142,9 @@ partial class NotchWindow
     async void AskAi(string text)
     {
         text = text.Trim();
+        if (text.Length == 0 && shot != null) text = JustLook;
         if (text.Length == 0 || asking != null || service == null) return;
+        var seen = shot; shot = null;
         var me = asking = new CancellationTokenSource(); question = text; slowAnswer = false; Patience(me);
         F<TextBox>("ChatBox").Text = ""; RefreshAi(); RefreshCompact();
         var s = service; var m = model; Turn turn;
@@ -149,15 +153,16 @@ partial class NotchWindow
             turn = await Task.Run(async delegate
             {
                 if (s.Local && !await ai.Awake(s, me.Token)) throw new AiError(s.Name + " non risponde: aprilo e riprova");
-                return await ai.Ask(s, m, new List<Turn>(talk), text, me.Token);
+                return await ai.Ask(s, m, new List<Turn>(talk), text, me.Token, null, seen);
             });
         }
         catch (OperationCanceledException) { turn = null; }
-        catch (AiError e) { turn = new Turn { Question = text, Answer = e.Message, Failed = true }; }
-        catch (Exception) { turn = new Turn { Question = text, Answer = "Qualcosa è andato storto, riprova", Failed = true }; }
+        catch (AiError e) { turn = new Turn { Question = text, Answer = e.Message, Shot = seen, Failed = true }; }
+        catch (Exception) { turn = new Turn { Question = text, Answer = "Qualcosa è andato storto, riprova", Shot = seen, Failed = true }; }
         if (asking != me) return;
         asking = null; question = null;
-        if (turn == null) { if (F<TextBox>("ChatBox").Text.Length == 0) F<TextBox>("ChatBox").Text = text; F<TextBox>("ChatBox").CaretIndex = 9999; RefreshAi(); RefreshCompact(); return; }
+        if ((turn == null || turn.Failed) && shot == null && seen != null) shot = seen; // cosi' si riprova, magari con un altro modello
+        if (turn == null) { if (F<TextBox>("ChatBox").Text.Length == 0 && text != JustLook) F<TextBox>("ChatBox").Text = text; F<TextBox>("ChatBox").CaretIndex = 9999; RefreshAi(); RefreshCompact(); return; }
         talk.Add(turn);
         AddTurn(turn);
         unread = !chatting || passage != null;
@@ -168,7 +173,7 @@ partial class NotchWindow
 
     void NewTalk()
     {
-        StopAsking(); talk.Clear(); unread = false;
+        StopAsking(); talk.Clear(); shot = null; unread = false;
         RefreshAi(); RefreshCompact(); if (chatting) Retarget();
     }
 
@@ -177,7 +182,8 @@ partial class NotchWindow
         var log = F<StackPanel>("ChatLog"); if (talk.Count == 1) log.Children.Clear();
         var g = new StackPanel { Margin = new Thickness(0, log.Children.Count == 0 ? 0 : 14, 0, 0) };
         var top = new Grid { Margin = new Thickness(6, 0, 0, 3) };
-        top.Children.Add(new TextBlock { Text = t.Question, FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93)), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 66, 0) });
+        top.Children.Add(new TextBlock { Text = t.Question, FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93)), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(t.Shot != null ? 38 : 0, 4, 66, 0) });
+        if (t.Shot != null) top.Children.Add(new Border { Width = 30, Height = 20, CornerRadius = new CornerRadius(5), HorizontalAlignment = HorizontalAlignment.Left, Background = new ImageBrush(t.Shot.Small) { Stretch = Stretch.UniformToFill } });
         if (!t.Failed)
         {
             var copy = new TextBlock { Text = "Copia", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Lagoon), HorizontalAlignment = HorizontalAlignment.Right, Cursor = Cursors.Hand, Padding = new Thickness(10, 4, 6, 4) };
@@ -187,7 +193,7 @@ partial class NotchWindow
         g.Children.Add(top);
         g.Children.Add(t.Failed ? (UIElement)new TextBlock { Text = t.Answer, FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Coral), Margin = new Thickness(6, 0, 6, 4) } : Written.View(t.Answer));
         log.Children.Add(g);
-        g.Opacity = 0; Fade(g, 1, 260, 90);
+        if (shown.Contains(F<ScrollViewer>("ChatScroll"))) Arrive(g, 180, 0); // la prima entra gia' insieme alla pillola che si allunga
         log.UpdateLayout();
         // Si parte dall'inizio della risposta nuova, non dalla fine
         Dispatcher.BeginInvoke(new Action(delegate { var v = F<ScrollViewer>("ChatScroll"); if (log.Children.Contains(g)) v.ScrollToVerticalOffset(g.TranslatePoint(new Point(0, 0), log).Y); }), System.Windows.Threading.DispatcherPriority.Loaded);
@@ -216,7 +222,10 @@ partial class NotchWindow
         F<Border>("ChatChip").Visibility = enteringKey || service == null ? Visibility.Collapsed : Visibility.Visible;
         F<TextBlock>("ChatChipText").Text = Short(model);
         bool busy = chatting && (passage != null ? passing != null : wait) || chatting && checking;
-        F<System.Windows.Shapes.Path>("ChatSpark").Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
+        bool held = shot != null && passage == null && !enteringKey && service != null && !busy;
+        F<Border>("ChatShot").Visibility = held ? Visibility.Visible : Visibility.Collapsed;
+        F<Border>("ChatSee").Visibility = service != null && !enteringKey && !choosing && passage == null && !wait && shot == null ? Visibility.Visible : Visibility.Collapsed;
+        F<System.Windows.Shapes.Path>("ChatSpark").Visibility = busy || held ? Visibility.Collapsed : Visibility.Visible;
         F<System.Windows.Shapes.Path>("ChatSpark").Data = (Geometry)host.FindResource(enteringKey ? "KeyIcon" : passage != null ? "PenIcon" : "ChatIcon");
         F<StackPanel>("ChatDots").Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         Dots(busy);
@@ -229,12 +238,13 @@ partial class NotchWindow
 
     // Cio' che esce sfuma mentre la pillola gli si chiude sopra: sparendo di colpo lascerebbe una pancia nera vuota
     readonly HashSet<FrameworkElement> shown = new HashSet<FrameworkElement>();
+    DateTime left; // quando e' uscito l'ultimo
     void Swap(FrameworkElement e, bool on, bool replaced)
     {
         if (on == shown.Contains(e)) return;
         e.IsHitTestVisible = on;
-        if (on) { shown.Add(e); if (e.Visibility != Visibility.Visible) { e.BeginAnimation(OpacityProperty, null); e.Opacity = 0; e.Visibility = Visibility.Visible; } Fade(e, 1, 190, 50); return; }
-        shown.Remove(e);
+        if (on) { bool over = shown.Count > 0 || (DateTime.Now - left).TotalMilliseconds < 60; shown.Add(e); if (e.Visibility != Visibility.Visible) { e.BeginAnimation(OpacityProperty, null); e.Opacity = 0; e.Visibility = Visibility.Visible; } Fade(e, 1, over ? 190 : 150, over ? 50 : 0); return; }
+        shown.Remove(e); left = DateTime.Now;
         var a = new DoubleAnimation(0, TimeSpan.FromMilliseconds(replaced ? 80 : 320)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn } };
         a.Completed += delegate { if (!shown.Contains(e)) e.Visibility = Visibility.Collapsed; };
         e.BeginAnimation(OpacityProperty, a);
@@ -243,7 +253,7 @@ partial class NotchWindow
     void ChatGhost()
     {
         var g = F<TextBlock>("ChatGhost"); bool none = F<TextBox>("ChatBox").Text.Length == 0;
-        g.Text = enteringKey ? "Incolla la chiave: Claude, OpenAI, Gemini…" : service == null || choosing ? "Chi deve risponderti?" : passage != null ? passing != null ? passDoing : passLang ? "In che lingua?" : passResult == null ? "O scrivi cosa farne" : "Cambia ancora qualcosa" : question != null && slowAnswer ? "Ci sta mettendo un po'… Esc la ferma" : question ?? (talk.Count == 0 ? "Chiedi qualcosa" : "Continua…");
+        g.Text = enteringKey ? "Incolla la chiave: Claude, OpenAI, Gemini…" : service == null || choosing ? "Chi deve risponderti?" : passage != null ? passing != null ? passDoing : passLang ? "In che lingua?" : passResult == null ? "O scrivi cosa farne" : "Cambia ancora qualcosa" : question != null && slowAnswer ? "Ci sta mettendo un po'… Esc la ferma" : question ?? (shot != null ? "Invio la spiega, o chiedi" : talk.Count == 0 ? "Chiedi qualcosa" : "Continua…");
         g.Visibility = (enteringKey ? F<PasswordBox>("KeyBox").Password.Length == 0 : none) ? Visibility.Visible : Visibility.Collapsed;
         g.Foreground = new SolidColorBrush(question != null && passage == null || passing != null ? Color.FromRgb(0x8E, 0x8E, 0x93) : Color.FromRgb(0x5A, 0x5A, 0x60));
     }
@@ -259,7 +269,7 @@ partial class NotchWindow
             if (on)
             {
                 var a = new DoubleAnimation(2.5, -2.5, TimeSpan.FromMilliseconds(420)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromMilliseconds(i++ * 140), EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
-                Timeline.SetDesiredFrameRate(a, 30); t.BeginAnimation(TranslateTransform.YProperty, a);
+                Timeline.SetDesiredFrameRate(a, 60); t.BeginAnimation(TranslateTransform.YProperty, a);
             }
         }
     }

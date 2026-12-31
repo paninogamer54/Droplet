@@ -49,7 +49,7 @@ class Service
     public static bool LooksLikeKey(string t) { return Regex.IsMatch(t.Trim(), @"^(sk-|AIza|AQ\.|gsk_|xai-)[\w\-\.]{16,}$"); }
 }
 
-class Turn { public string Question, Answer, From; public object Raw; public bool Failed, Cut; }
+class Turn { public string Question, Answer, From; public Shot_ Shot; public object Raw; public bool Failed, Cut; }
 
 class AiError : Exception { public AiError(string m) : base(m) { } }
 
@@ -178,18 +178,19 @@ class Ai
 
     public bool Think; // ragionamento anche per i modelli sul PC
 
-    public async Task<Turn> Ask(Service s, string model, List<Turn> before, string question, CancellationToken stop, string guide = null)
+    public async Task<Turn> Ask(Service s, string model, List<Turn> before, string question, CancellationToken stop, string guide = null, Shot_ shot = null)
     {
+        bool seen = shot != null || before.Exists(delegate(Turn t) { return !t.Failed && t.Shot != null; });
         guide = guide ?? Guide; var talk = new List<object>();
         if (!s.Claude) talk.Add(Obj("role", "system", "content", guide));
         foreach (var t in before)
         {
             if (t.Failed) continue;
-            talk.Add(Obj("role", "user", "content", t.Question));
+            talk.Add(Obj("role", "user", "content", Said(s, t.Question, t.Shot)));
             // A Claude si rimandano i suoi blocchi cosi' come sono arrivati, compreso il ragionamento
             talk.Add(Obj("role", "assistant", "content", s.Claude && t.From == "claude" && t.Raw != null ? t.Raw : t.Answer));
         }
-        talk.Add(Obj("role", "user", "content", question));
+        talk.Add(Obj("role", "user", "content", Said(s, question, shot)));
         Dictionary<string, object> body;
         bool quick = s.Local && !Think;
         if (s.Claude)
@@ -213,13 +214,14 @@ class Ai
             catch (Busy) { if (step > 0 || s.Local) throw; wait = true; }
             catch (AiError e)
             {
+                if (seen && Regex.IsMatch(e.Message, "image|vision|multimodal|must be a string", RegexOptions.IgnoreCase)) throw new AiError("Questo modello non vede le immagini: scegline un altro");
                 // Modello che non conosce questa opzione, o non a questo livello
                 object now; if (!body.TryGetValue("reasoning_effort", out now) || !Regex.IsMatch(e.Message, "reasoning|thinking", RegexOptions.IgnoreCase)) throw;
                 if ((string)now == "minimal") body["reasoning_effort"] = "low"; else body.Remove("reasoning_effort");
             }
             if (wait) await Task.Delay(1200, stop).ConfigureAwait(false);
         }
-        var turn = new Turn { Question = question, From = s.Id };
+        var turn = new Turn { Question = question, Shot = shot, From = s.Id };
         string end;
         if (s.Claude)
         {
@@ -235,6 +237,14 @@ class Ai
         if (turn.Answer.Length == 0) throw new AiError("È arrivata una risposta vuota, riprova");
         if (turn.Cut = end == "max_tokens" || end == "length") turn.Answer += "\n\n*(risposta tagliata: era troppo lunga)*";
         return turn;
+    }
+
+    // Prima l'immagine, poi la domanda. Senza immagine resta semplice testo
+    static object Said(Service s, string text, Shot_ shot)
+    {
+        if (shot == null) return text;
+        var img = s.Claude ? Obj("type", "image", "source", Obj("type", "base64", "media_type", "image/jpeg", "data", shot.Data)) : Obj("type", "image_url", "image_url", Obj("url", "data:image/jpeg;base64," + shot.Data));
+        return new object[] { img, Obj("type", "text", "text", text) };
     }
 
     // Un testo preso da un'altra app: torna solo il testo nuovo, pronto da rimettere al suo posto
