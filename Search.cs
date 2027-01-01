@@ -13,7 +13,7 @@ using Point = System.Windows.Point;
 
 partial class NotchWindow
 {
-    public const string Version = "0.5.0";
+    public const string Version = "0.5.1";
     const int MaxHits = 6; const double RowH = 46, BarH = 62;
     readonly FileIndex index = new FileIndex();
     readonly Shortcut searchKey = new Shortcut(4, new[] { "Alt+Spazio", "Ctrl+Spazio", "Ctrl+Alt+Spazio" }, new[] { 0x4001, 0x4002, 0x4003 }, new[] { 0x20, 0x20, 0x20 });
@@ -58,7 +58,7 @@ partial class NotchWindow
         if (searching) { StopSearch(true); return; }
         if (chatting) StopChat(false);
         searching = true;
-        if (testDir == null) index.Refresh(20); // cio' che hai appena creato si trova comunque: l'indice si rifa' mentre scrivi
+        if (testDir == null) { index.Refresh(20); LoadRecent(); } // cio' che hai appena creato si trova comunque: l'indice si rifa' mentre scrivi
         hits = new List<Hit>(); answered = ""; foreach (var r in rows) r.Hide(); ShowHits();
         F<TextBox>("SearchBox").Text = "";
         host.Height = TallH; F<Grid>("Chat").Visibility = Visibility.Collapsed;
@@ -67,6 +67,17 @@ partial class NotchWindow
         var o = F<Grid>("Open"); o.IsHitTestVisible = false; Fade(o, 0, 80, 0);
         // Solo per scrivere la notch prende la tastiera; alla chiusura la restituisce a chi l'aveva
         TakeKeyboard(F<TextBox>("SearchBox"));
+    }
+
+    // I file che hai aperto di recente, da qualsiasi programma: li tiene gia' Windows, come collegamenti in una cartella
+    void LoadRecent()
+    {
+        Task.Run(delegate
+        {
+            var d = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); var now = DateTime.UtcNow;
+            try { foreach (var f in new DirectoryInfo(Environment.GetFolderPath(Environment.SpecialFolder.Recent)).GetFiles("*.lnk")) { double days = (now - f.LastWriteTimeUtc).TotalDays; d[Path.GetFileNameWithoutExtension(f.Name)] = days < 3 ? 14 : days < 14 ? 10 : 6; } } catch { }
+            index.Recent = d;
+        });
     }
 
     void StopSearch(bool giveBack)
@@ -89,6 +100,7 @@ partial class NotchWindow
         if (turn != searchTurn || !searching) return;
         var own = OwnHits(q);
         if (own.Count > 0) { found.InsertRange(found.Count > 0 && found[0].App && own[0].Score < 60 ? 1 : 0, own); if (found.Count > MaxHits) found.RemoveRange(MaxHits, found.Count - MaxHits); }
+        AddQuick(found, q); if (found.Count > MaxHits) found.RemoveRange(MaxHits, found.Count - MaxHits);
         bool same = found.Count == hits.Count && answered.Length > 0 && found.TrueForAll(delegate(Hit h) { return hits.Exists(delegate(Hit o) { return o.Path == h.Path; }); });
         hits = found; answered = q;
         if (!same) chosen = 0;

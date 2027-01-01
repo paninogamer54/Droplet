@@ -18,7 +18,7 @@ sealed class Lente
 {
     [StructLayout(LayoutKind.Sequential)] struct Head { public int W, H; public Guid Format; public int Stride, Offset; public IntPtr Size; }
     delegate int Scaled(IntPtr h, IntPtr src, Head s, IntPtr dst, Head d, Native.RECT a, Native.RECT b, IntPtr dirty);
-    [DllImport("magnification.dll")] static extern bool MagInitialize();
+    [DllImport("magnification.dll")] static extern bool MagInitialize(); [DllImport("magnification.dll")] static extern bool MagUninitialize(); [DllImport("user32.dll")] static extern bool DestroyWindow(IntPtr h);
     [DllImport("magnification.dll")] static extern bool MagSetImageScalingCallback(IntPtr h, Scaled f);
     [DllImport("magnification.dll")] static extern bool MagSetWindowSource(IntPtr h, Native.RECT r);
     [DllImport("magnification.dll")] static extern bool MagSetWindowFilterList(IntPtr h, int mode, int n, IntPtr[] list);
@@ -60,12 +60,22 @@ sealed class Lente
             Failed = lens == IntPtr.Zero || !MagSetImageScalingCallback(lens, keep) || !MagSetWindowFilterList(lens, 0, skip.Length, skip);
         }
         catch { Failed = true; }
-        beat = new DispatcherTimer(DispatcherPriority.Normal, own) { Interval = TimeSpan.FromMilliseconds(Fast) }; beat.Tick += delegate { Look(); };
+        if (beat != null) return; beat = new DispatcherTimer(DispatcherPriority.Normal, own) { Interval = TimeSpan.FromMilliseconds(Fast) }; beat.Tick += delegate { Look(); };
     }
+
+    // Dopo una sospensione o un riavvio della scheda video la lente puo' smettere di rispondere, in silenzio: la si rifa' da capo
+    int deaf, tries; DateTime remade; public int Remade;
+    void Remake()
+    {
+        if ((DateTime.UtcNow - remade).TotalMilliseconds < Math.Min(8000, 250 * (tries + 1))) return; remade = DateTime.UtcNow; tries++; Remade++; deaf = 0;
+        if (box != IntPtr.Zero) DestroyWindow(box); box = lens = IntPtr.Zero; if (tries % 3 == 0) try { MagUninitialize(); begun = MagInitialize(); } catch { }
+        Build(); Failed = false; if (lens == IntPtr.Zero) return; if (w > 0) { MoveWindow(box, 0, 0, w, h, false); MoveWindow(lens, 0, 0, w, h, false); } blank = true; got = false;
+    }
+    public void Break() { own.Invoke(new Action(delegate { DestroyWindow(lens); })); } // nelle prove: come se si fosse rotta
 
     public void Start(Int32Rect a)
     {
-        if (Failed) return;
+        if (Failed) own.BeginInvoke(new Action(Remake));
         own.BeginInvoke(new Action(delegate
         {
             if (a.Width != w || a.Height != h)
@@ -79,14 +89,15 @@ sealed class Lente
     // Una goccia si sposta: stessa misura, altro posto. Il prossimo giro legge li'
     public void Aim(int nx, int ny) { nextX = nx; nextY = ny; moved = true; }
     volatile int nextX, nextY; volatile bool moved; int lastX, lastY; public int AtX, AtY; // AtX, AtY: da dove viene l'ultimo sfondo preso
-    public void Stop() { if (!Failed) own.BeginInvoke(new Action(delegate { working = false; beat.Stop(); })); }
+    public void Stop() { own.BeginInvoke(new Action(delegate { working = false; beat.Stop(); })); }
 
     void Look()
     {
         if (!working) return; if (moved) { moved = false; if (x != nextX || y != nextY) { x = nextX; y = nextY; still = 0; got = false; } }
         var t = System.Diagnostics.Stopwatch.StartNew(); fresh = false;
         turn = this; MagSetWindowSource(lens, new Native.RECT { Left = x, Top = y, Right = x + w, Bottom = y + h });
-        Reads++; if (blank) { blank = false; return; } // la prima lettura dopo un cambio di misura puo' essere nera
+        Reads++; if (fresh) deaf = tries = 0; else if (++deaf > 12) { Remake(); return; }
+        if (blank) { blank = false; return; } // la prima lettura dopo un cambio di misura puo' essere nera
         if (fresh && (!got || !Same(now, last)))
         {
             Changes++; still = 0;
@@ -217,7 +228,7 @@ partial class NotchWindow
                 glass.Effect = glassy = new VetroEffect(s);
             }
         }
-        return !lente.Failed;
+        return glassy != null;
     }
     void GlassArrived()
     {

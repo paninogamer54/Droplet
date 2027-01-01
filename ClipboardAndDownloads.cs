@@ -200,7 +200,7 @@ sealed class Downloads : IDisposable
 // Una cosa copiata. Resta solo in memoria: chiudendo Droplet sparisce.
 class Clip
 {
-    public string Text; public string[] Files; public byte[] Png; public BitmapSource Thumb; public string Key;
+    public string Text; public string[] Files; public byte[] Png; public BitmapSource Thumb; public string Key; public bool Pin; // Pin: resta in testa e sopravvive al riavvio
 }
 
 partial class NotchWindow
@@ -272,10 +272,11 @@ partial class NotchWindow
             using (var sha = System.Security.Cryptography.SHA1.Create()) c.Key = "i" + Convert.ToBase64String(sha.ComputeHash(c.Png));
         }
         else return;
+        if (clips.Exists(delegate(Clip o) { return o.Pin && o.Key == c.Key; })) return; // e' gia' in testa
         clips.RemoveAll(delegate(Clip o) { return o.Key == c.Key; });
-        clips.Insert(0, c);
+        PlaceClip(c);
         int images = 0;
-        for (int i = 0; i < clips.Count; i++) if (i >= MaxClips || clips[i].Png != null && ++images > MaxImages) clips.RemoveAt(i--);
+        for (int i = 0; i < clips.Count; i++) if (!clips[i].Pin && i >= MaxClips || clips[i].Png != null && ++images > MaxImages) clips.RemoveAt(i--);
         RefreshClips();
     }
 
@@ -291,7 +292,7 @@ partial class NotchWindow
         list.Children.Clear();
         foreach (var c in clips) list.Children.Add(ClipCard(c));
         F<StackPanel>("ClipEmpty").Visibility = clips.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (clips.Count > 1) list.Children.Add(ClearCard());
+        if (clips.FindAll(delegate(Clip c) { return !c.Pin; }).Count > 1) list.Children.Add(ClearCard());
         F<ScrollViewer>("ClipScroll").ScrollToHorizontalOffset(0);
     }
 
@@ -304,10 +305,10 @@ partial class NotchWindow
         var icon = new System.Windows.Shapes.Path { Data = (Geometry)host.FindResource("BinIcon"), Width = 16, Height = 16, Fill = new SolidColorBrush(Color.FromRgb(0xA3, 0xA3, 0xAA)), HorizontalAlignment = HorizontalAlignment.Center };
         var word = new TextBlock { Text = "Svuota", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = icon.Fill, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
         sp.Children.Add(icon); sp.Children.Add(word);
-        var b = new Border { Child = sp, Width = 64, Height = 108, CornerRadius = new CornerRadius(16), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Dimentica tutti gli appunti qui elencati" };
+        var b = new Border { Child = sp, Width = 64, Height = 108, CornerRadius = new CornerRadius(16), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Dimentica tutti tranne quelli fissati" };
         b.MouseEnter += delegate { icon.Fill = word.Foreground = new SolidColorBrush(Coral); b.Background = (Brush)host.FindResource("Card"); };
         b.MouseLeave += delegate { icon.Fill = word.Foreground = new SolidColorBrush(Color.FromRgb(0xA3, 0xA3, 0xAA)); b.Background = Brushes.Transparent; };
-        b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; clips.Clear(); RefreshClips(); };
+        b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; clips.RemoveAll(delegate(Clip c) { return !c.Pin; }); RefreshClips(); };
         return b;
     }
 
@@ -318,7 +319,7 @@ partial class NotchWindow
         if (c.Text != null)
         {
             var t = c.Text.Trim();
-            card.Child = new TextBlock { Text = t.Length > 160 ? t.Substring(0, 160) : t, FontSize = 12, LineHeight = 16.5, Foreground = new SolidColorBrush(Color.FromRgb(0xE5, 0xE5, 0xEA)), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 10, 10, 11) };
+            if (!SpecialFace(card, t)) card.Child = new TextBlock { Text = t.Length > 160 ? t.Substring(0, 160) : t, FontSize = 12, LineHeight = 16.5, Foreground = new SolidColorBrush(Color.FromRgb(0xE5, 0xE5, 0xEA)), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 10, 10, c.Pin ? 32 : 11) };
             tip = t.Length > 300 ? t.Substring(0, 300) + "…" : t;
         }
         else if (c.Png != null)
@@ -337,7 +338,7 @@ partial class NotchWindow
         card.ToolTip = tip + (prefs["appunti.clic"] == "copia" ? "\n\nClic: copia" : "\n\nClic: incolla dove stavi scrivendo") + "" + (c.Png != null ? "   Trascina: tienila a galla" : "") + "   Clic centrale: togli";
         // Contorno sopra al contenuto, solo al passaggio del mouse
         var edge = new Border { CornerRadius = new CornerRadius(16), BorderBrush = new SolidColorBrush(Lagoon), BorderThickness = new Thickness(1.6), Opacity = 0, Margin = new Thickness(0, 0, 8, 0), IsHitTestVisible = false };
-        var g = new Grid(); g.Children.Add(card); g.Children.Add(edge);
+        var g = new Grid(); g.Children.Add(card); g.Children.Add(edge); ClipDots(g, c);
         Point down = new Point(); bool armed = false; // un'immagine si puo' anche tirare fuori: resta a galla
         card.MouseMove += delegate { if (!armed || (Where() - down).Length < 7) return; armed = false; StepAside(1.2); Float(BitmapFrame.Create(new MemoryStream(c.Png), BitmapCreateOptions.None, BitmapCacheOption.OnLoad), Where()); };
         card.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { if (!armed) return; armed = false; e.Handled = true; UseClip(c); };
@@ -346,7 +347,7 @@ partial class NotchWindow
         card.MouseDown += delegate(object s, MouseButtonEventArgs e)
         {
             e.Handled = true;
-            if (e.ChangedButton == MouseButton.Middle) { clips.Remove(c); RefreshClips(); }
+            if (e.ChangedButton == MouseButton.Middle) { clips.Remove(c); if (c.Pin) SavePins(); RefreshClips(); }
             else if (e.ChangedButton == MouseButton.Left) { if (c.Png != null) { armed = true; down = Where(); } else UseClip(c); }
         };
         return g;
@@ -356,7 +357,7 @@ partial class NotchWindow
     {
         if (testDir != null) return;
         if (!PutClip(c)) return;
-        clips.Remove(c); clips.Insert(0, c); RefreshClips();
+        PlaceClip(c); RefreshClips();
         StepAside(.8);
         if (prefs["appunti.clic"] == "copia") return;
         // La notch non ruba mai il focus: il testo finisce dove stavi scrivendo
@@ -395,7 +396,7 @@ partial class NotchWindow
             v.ScrollToHorizontalOffset(v.HorizontalOffset - e.Delta);
         };
         F<Border>("OutPick").MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; if (testDir == null) { Audio.NextOutput(); RefreshControls(); } };
-        RefreshClips();
+        LoadPins(); RefreshClips();
     }
 
     // ---------- Testo dallo schermo ----------
@@ -480,7 +481,7 @@ partial class NotchWindow
         double k = PxPerDip;
         double iw = 84.0 * Math.Min(1, (double)icon.PixelWidth / icon.PixelHeight), ih = 84.0 * Math.Min(1, (double)icon.PixelHeight / icon.PixelWidth);
         flight = new Flight(icon, new Rect(Grab.Screen.Width / k / 2 - iw / 2, 128, iw, ih), Grab.Screen.Width / k, Grab.Screen.Height / k, hwnd, testDir != null, .2);
-        flight.Note = name;
+        flight.Note = name; flight.Files = kept;
         HideFromCapture(); Retarget();
     }
 

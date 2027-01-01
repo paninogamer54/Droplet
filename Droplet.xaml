@@ -54,6 +54,8 @@
     <Geometry x:Key="SearchIcon">F0 M6.8,1.2 A5.6,5.6 0 1 0 6.8,12.4 A5.6,5.6 0 1 0 6.8,1.2 Z M6.8,2.9 A3.9,3.9 0 1 1 6.8,10.7 A3.9,3.9 0 1 1 6.8,2.9 Z M10.2,11.4 L11.4,10.2 L14.9,13.7 L13.7,14.9 Z</Geometry>
     <Geometry x:Key="DropTile">M8,1 C9.5,4.5 13,7 13,10.6 A5,5 0 0 1 3,10.6 C3,7 6.5,4.5 8,1 Z</Geometry>
     <Geometry x:Key="BinIcon">F0 M6,1.5 H10 V3 H14 V4.500 H2 V3 H6 Z M3.200,5.700 H12.800 L12.100,13.200 A1.500,1.500 0 0 1 10.600,14.500 H5.400 A1.500,1.500 0 0 1 3.900,13.200 Z M6,7.400 V12.500 H7.200 V7.400 Z M8.800,7.400 V12.500 H10 V7.400 Z</Geometry>
+    <Geometry x:Key="PinIcon">F1 M4.5,1 H11.5 A1.5,1.5 0 0 1 13,2.5 V14.2 A0.7,0.7 0 0 1 11.9,14.8 L8,12 L4.1,14.8 A0.7,0.7 0 0 1 3,14.2 V2.5 A1.5,1.5 0 0 1 4.5,1 Z</Geometry>
+    <Geometry x:Key="OpenIcon">F1 M6,1 H15 V10 H12.6 V5.1 L2.9,14.8 L1.2,13.1 L10.900,3.4 H6 Z</Geometry>
     <Geometry x:Key="PenIcon">F1 M9.6,3.4 L12.6,6.4 L5.2,13.8 L1.5,14.5 L2.2,10.8 Z M10.6,2.4 L11.6,1.400 A1.300,1.300 0 0 1 13.400,1.400 L14.600,2.600 A1.300,1.300 0 0 1 14.600,4.400 L13.600,5.400 Z</Geometry>
     <Geometry x:Key="InkIcon">F1 M10.2,3.2 L11.6,1.8 A1.9,1.9 0 0 1 14.3,4.5 L12.9,5.9 L13.6,6.6 L12.5,7.7 L8.4,3.6 L9.5,2.5 Z M8,5.2 L10.9,8.1 L5.4,13.6 L2.9,14.2 L1.7,15 L1.1,14.4 L1.9,13.2 L2.500,10.7 Z</Geometry>
     <Geometry x:Key="TextIcon">F1 M1.5,1.5 H5 V2.9 H2.9 V5 H1.5 Z M11,1.5 H14.5 V5 H13.1 V2.9 H11 Z M1.5,11 H2.9 V13.1 H5 V14.5 H1.5 Z M13.1,11 H14.5 V14.5 H11 V13.1 H13.1 Z M4.8,4.8 H11.2 V6.4 H8.8 V11.4 H7.2 V6.4 H4.8 Z</Geometry>
@@ -534,6 +536,7 @@
                 <Path Data="M0,0 L3.5,3.5 L7,0" Stroke="#A3A3AA" StrokeThickness="1.4" Margin="7,2,0,0" VerticalAlignment="Center" RenderTransformOrigin=".5,.5"><Path.RenderTransform><RotateTransform x:Name="ChipTurn"/></Path.RenderTransform></Path>
               </StackPanel>
             </Border>
+            <Border x:Name="ChatBack" DockPanel.Dock="Right" Height="28" CornerRadius="14" Background="{StaticResource Card}" VerticalAlignment="Center" Margin="10,0,-4,0" Padding="11,0,11,0" Cursor="Hand" ToolTip="Torna alla conversazione appena chiusa (freccia su)" Visibility="Collapsed"><TextBlock Text="Riprendi" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Lagoon}" VerticalAlignment="Center" Margin="0,0,0,1"/></Border>
             <Border x:Name="ChatSee" DockPanel.Dock="Right" Width="28" Height="28" CornerRadius="14" Background="{StaticResource Card}" VerticalAlignment="Center" Margin="10,0,-4,0" Cursor="Hand" ToolTip="Fagli vedere un pezzo di schermo"><Path Data="{StaticResource AreaIcon}" Fill="#C7C7CC" Stretch="Uniform" Width="13" Height="13"/></Border>
             <Grid>
               <TextBlock x:Name="ChatGhost" FontFamily="{StaticResource Display}" FontSize="18" VerticalAlignment="Center" Margin="2,0,0,2" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
@@ -564,6 +567,7 @@
           <ScrollViewer x:Name="LangScroll" Height="166" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed"><WrapPanel x:Name="LangList"/></ScrollViewer>
           <ScrollViewer x:Name="PassScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" MaxHeight="236" Focusable="False"><TextBlock x:Name="PassText" FontSize="14" LineHeight="20" Foreground="#E8E8ED" TextWrapping="Wrap" Margin="6,0,6,2"/></ScrollViewer>
         </StackPanel>
+        <TextBlock x:Name="SetupNote" Text="Con il piano gratuito Google può usare ciò che scrivi per migliorare i suoi prodotti" FontSize="11.5" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-4,0,0" Visibility="Collapsed"/>
         <StackPanel x:Name="PlanBox" VerticalAlignment="Top" Margin="8,0,8,0" Visibility="Collapsed">
           <StackPanel x:Name="PlanRows" Margin="6,0,6,12"/>
         </StackPanel>
@@ -598,11 +602,14 @@
     <StackPanel x:Name="TourEnd" Orientation="Horizontal"/>
     <StackPanel x:Name="KeyEnd" Orientation="Horizontal"/>
         <StackPanel x:Name="ChatSetup" Orientation="Horizontal">
-          <Button x:Name="UseLocal" Style="{StaticResource Goccia}" Width="218" Height="58" Background="{StaticResource Card}" >
-            <Grid Width="218"><Path Data="{StaticResource ScreenIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="22,0,0,0"/><StackPanel VerticalAlignment="Center" Margin="50,0,6,1"><TextBlock Text="Sul mio PC" FontSize="13" FontWeight="SemiBold"/><TextBlock x:Name="UseLocalText" Text="LM Studio o Ollama" FontSize="12" Foreground="#DCDCE1"/></StackPanel></Grid>
+          <Button x:Name="UseGoogle" Style="{StaticResource Goccia}" Width="142" Height="58" Background="{StaticResource Card}">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,0,1"><TextBlock Text="Gratis con Google" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock Text="Ti guido io, 1 minuto" FontSize="11.5" Foreground="#DCDCE1" HorizontalAlignment="Center"/></StackPanel>
           </Button>
-          <Button x:Name="UseKey" Style="{StaticResource Goccia}" Width="218" Height="58" Background="{StaticResource Card}" Margin="8,0,0,0">
-            <Grid Width="218"><Path Data="{StaticResource KeyIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="22,0,0,0"/><StackPanel VerticalAlignment="Center" Margin="50,0,6,1"><TextBlock Text="Con la mia chiave" FontSize="13" FontWeight="SemiBold"/><TextBlock Text="Claude, OpenAI, Gemini…" FontSize="12" Foreground="#DCDCE1"/></StackPanel></Grid>
+          <Button x:Name="UseKey" Style="{StaticResource Goccia}" Width="142" Height="58" Background="{StaticResource Card}" Margin="8,0,0,0">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,0,1"><TextBlock Text="Ho una chiave" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock Text="Claude, OpenAI…" FontSize="11.5" Foreground="#DCDCE1" HorizontalAlignment="Center"/></StackPanel>
+          </Button>
+          <Button x:Name="UseLocal" Style="{StaticResource Goccia}" Width="142" Height="58" Background="{StaticResource Card}" Margin="8,0,0,0">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,0,1"><TextBlock Text="Sul mio PC" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock x:Name="UseLocalText" Text="LM Studio o Ollama" FontSize="11.5" Foreground="#DCDCE1" HorizontalAlignment="Center"/></StackPanel>
           </Button>
         </StackPanel>
   </Canvas>

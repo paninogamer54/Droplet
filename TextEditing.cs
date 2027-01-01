@@ -50,7 +50,7 @@ partial class NotchWindow
         for (int i = 0; i < Jobs.Length; i++)
         {
             var job = Jobs[i]; int n = i; var b = DropButton(job.Name); b.Width = 140; b.Margin = new Thickness(i == 0 ? 0 : 8, 0, 0, 0);
-            b.Click += delegate { passAt = n; if (job.Name == "Traduci") Languages(true); else RunEdit(job); };
+            b.Click += delegate { passAt = n; if (passResult == null) Learned(passApp, n); if (job.Name == "Traduci") Languages(true); else RunEdit(job); };
             b.MouseEnter += delegate { if (passing == null) { passAt = n; DrawEdit(); } };
             passJobs.Add(b); F<StackPanel>("PassJobs").Children.Add(b);
         }
@@ -120,7 +120,7 @@ partial class NotchWindow
     void DrawLangs()
     {
         var q = Plain(F<TextBox>("ChatBox").Text.Trim()); langs.Clear();
-        var all = new List<string>((prefs["testi.lingue"] ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries)); foreach (var t in Tongues) if (!all.Contains(t)) all.Add(t);
+        var all = new List<string>((prefs["testi.lingue"] ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries)); if (passForeign) { var mine = MyTongue(); all.Remove(mine); all.Insert(0, mine); } foreach (var t in Tongues) if (!all.Contains(t)) all.Add(t);
         foreach (var t in all) if (Plain(t).StartsWith(q) || Plain(t).Contains(" " + q)) langs.Add(t);
         bool own = langs.Count == 0; if (own) { var w = F<TextBox>("ChatBox").Text.Trim(); langs.Add(char.ToUpper(w[0]) + w.Substring(1)); }
         langAt = Math.Max(0, Math.Min(langs.Count - 1, langAt));
@@ -222,7 +222,7 @@ partial class NotchWindow
     void StartEdit(string text, IntPtr from, bool onlyCopy)
     {
         var box = F<TextBox>("ChatBox"); passDraft = box.Text; box.Text = "";
-        passage = text; passResult = passError = null; passFrom = from; passOnlyCopy = onlyCopy; passCopy = passLang = false; passAt = 0;
+        passage = text; passResult = passError = null; passFrom = from; passOnlyCopy = onlyCopy; passCopy = passLang = false; passApp = AppOf(from); passForeign = ForeignText(text); passAt = passForeign ? 1 : UsualJob(passApp);
         F<ScrollViewer>("PassScroll").ScrollToTop();
         StartChat();
         if (!chatting) CloseEdit();

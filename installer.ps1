@@ -38,7 +38,7 @@ function Table([string]$name, [string]$columns, $rows) {
 Table 'Property' '`Property` CHAR(72) NOT NULL, `Value` LONGCHAR NOT NULL LOCALIZABLE PRIMARY KEY `Property`' @(
   @('ProductCode', $product), @('ProductName', 'Droplet'), @('ProductVersion', $Version), @('Manufacturer', 'paninogamer54'), @('ProductLanguage', '1040'), @('UpgradeCode', $upgrade),
   @('MSIINSTALLPERUSER', '1'), @('ALLUSERS', '2'), @('ARPPRODUCTICON', 'Droplet.ico'), @('ARPNOMODIFY', '1'), @('ARPNOREPAIR', '1'), @('ARPURLINFOABOUT', 'https://github.com/paninogamer54/Droplet'),
-  @('SecureCustomProperties', 'VECCHIA;NUOVA'), @('MSIRESTARTMANAGERCONTROL', 'Disable'))
+  @('SecureCustomProperties', 'VECCHIA;NUOVA'), @('MSIRESTARTMANAGERCONTROL', 'Disable'), @('MSIFASTINSTALL', '3')) # 3 = niente punto di ripristino di Windows: per un solo file faceva aspettare un minuto
 Table 'Directory' '`Directory` CHAR(72) NOT NULL, `Directory_Parent` CHAR(72), `DefaultDir` CHAR(255) NOT NULL LOCALIZABLE PRIMARY KEY `Directory`' @(
   @('TARGETDIR', $null, 'SourceDir'), @('LocalAppDataFolder', 'TARGETDIR', '.'), @('Programmi', 'LocalAppDataFolder', 'Programs'), @('INSTALLDIR', 'Programmi', 'Droplet'), @('ProgramMenuFolder', 'TARGETDIR', '.'))
 Table 'Component' '`Component` CHAR(72) NOT NULL, `ComponentId` CHAR(38), `Directory_` CHAR(72) NOT NULL, `Attributes` SHORT NOT NULL, `Condition` CHAR(255), `KeyPath` CHAR(72) PRIMARY KEY `Component`' @(
@@ -64,9 +64,11 @@ Table 'CustomAction' '`Action` CHAR(72) NOT NULL, `Type` SHORT NOT NULL, `Source
   @('Chiudi', 82, 'DropletExe', '--chiudi', $null), @('Dimentica', 82, 'DropletExe', '--disinstalla', $null), @('Apri', 210, 'DropletExe', $null, $null))
 $seq = '`Action` CHAR(72) NOT NULL, `Condition` CHAR(255), `Sequence` SHORT PRIMARY KEY `Action`'
 Table 'InstallExecuteSequence' $seq @(
-  @('FindRelatedProducts', $null, 25), @('LaunchConditions', $null, 100), @('ValidateProductID', $null, 700), @('CostInitialize', $null, 800), @('FileCost', $null, 900), @('CostFinalize', $null, 1000), @('InstallValidate', $null, 1400),
+  @('FindRelatedProducts', $null, 25), @('LaunchConditions', $null, 100), @('ValidateProductID', $null, 700), @('CostInitialize', $null, 800), @('FileCost', $null, 900), @('CostFinalize', $null, 1000),
+  @('Chiudi', 'VECCHIA OR (REMOVE="ALL" AND UPGRADINGPRODUCTCODE)', 1390), # prima del controllo dei file in uso, che altrimenti dura 40 secondi
+  @('InstallValidate', $null, 1400),
   @('RemoveExistingProducts', $null, 1450), @('InstallInitialize', $null, 1500),
-  @('Chiudi', 'REMOVE="ALL" AND UPGRADINGPRODUCTCODE', 1510), @('Dimentica', 'REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE', 1520),
+  @('Dimentica', 'REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE', 1520),
   @('ProcessComponents', $null, 1600), @('UnpublishFeatures', $null, 1800), @('RemoveRegistryValues', $null, 2600), @('RemoveShortcuts', $null, 3200), @('RemoveFiles', $null, 3500), @('InstallFiles', $null, 4000), @('CreateShortcuts', $null, 4500), @('WriteRegistryValues', $null, 5000),
   @('RegisterUser', $null, 6000), @('RegisterProduct', $null, 6100), @('PublishFeatures', $null, 6300), @('PublishProduct', $null, 6400), @('InstallFinalize', $null, 6600), @('Apri', 'NOT Installed AND NOT (REMOVE="ALL") AND UILevel > 2', 6700))
 Table 'InstallUISequence' $seq @(

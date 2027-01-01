@@ -36,7 +36,7 @@ static class Installata
         var mine = typeof(Installata).Assembly.Location; var dir = Path.GetDirectoryName(mine);
         using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
             if (k != null && ((k.GetValue("Droplet") as string) ?? "").Trim('"').Equals(mine, StringComparison.OrdinalIgnoreCase)) k.DeleteValue("Droplet", false);
-        // Solo i suoi tre file, chiavi dell'AI comprese. Foto e video restano in Immagini e Video
-        foreach (var n in new[] { "impostazioni.txt", "ripiano.txt", "ai.dat" }) File.Delete(Path.Combine(dir, n));
+        // Solo i suoi file, chiavi dell'AI comprese. Foto e video restano in Immagini e Video
+        foreach (var n in new[] { "impostazioni.txt", "ripiano.txt", "ai.dat", "fissati.dat" }) File.Delete(Path.Combine(dir, n));
     }
 }

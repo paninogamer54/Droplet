@@ -14,21 +14,38 @@ partial class NotchWindow
     readonly System.Collections.Generic.List<Goccia> floating = new System.Collections.Generic.List<Goccia>();
     bool Tuggable { get { return fresh != null && ShotOn && !open && noteIcon == null && captureError == null; } }
 
+    // Un file appena scaricato si prende direttamente dalla notch. Le foto HEIC e WebP con un clic diventano JPG
+    string[] ready; bool ReadyHere { get { return ready != null && ShotOn && !open && noteIcon == null && captureError == null; } }
+    void FreshFiles(string[] paths) { ready = paths; freshEnd = DateTime.Now.AddSeconds(12); shotUntil = DateTime.Now.AddSeconds(4.5); }
+    string ReadyHint { get { return Array.Exists(ready, CanJpg) ? "Clic: diventa JPG" : "Trascinalo dove ti serve"; } }
+    void ReadyHover() { if (!ReadyHere || !hover || note == ReadyHint) return; note = ReadyHint; RefreshCompact(); }
+    void DragReady()
+    {
+        tugging = false; var n = F<Grid>("Notch"); n.ReleaseMouseCapture(); var paths = Array.FindAll(ready, System.IO.File.Exists); ready = null; shotUntil = DateTime.Now; hover = false; StepAside(1.2); RefreshCompact(); if (paths.Length == 0) { Fail("Quel file non c'è più"); return; }
+        draggingOut = true; try { DragDrop.DoDragDrop(n, new DataObject(DataFormats.FileDrop, paths), DragDropEffects.Copy); } catch { } finally { draggingOut = false; }
+    }
+    async void ReadyJpg(string[] paths)
+    {
+        ready = null; shotUntil = DateTime.Now; StepAside(1.2); await ToJpg(paths); var bad = Array.Find(paths, delegate(string p) { return jpgError.ContainsKey(p); }); if (bad != null) { Fail("Non riesco a convertirla"); return; }
+        var made_ = files.FindAll(delegate(string p) { return visiting.ContainsKey(p) && p.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase); }); if (made_.Count == 0) return; var now = made_.GetRange(0, Math.Min(paths.Length, made_.Count)).ToArray();
+        Notice(Native.Thumbnail(now[0], 96) as BitmapSource, now.Length > 1 ? now.Length + " foto in JPG" : System.IO.Path.GetFileName(now[0]), null); FreshFiles(now);
+    }
+
     void Fresh(BitmapSource img) { fresh = img; freshEnd = DateTime.Now.AddSeconds(9); }
     // Sotto il mouse la notch si sporge un po' (si capisce che li' c'e' qualcosa da tirare) e il ritaglio aspetta
-    void KeepFresh() { if (Tuggable && hover && DateTime.Now < freshEnd) { var t = DateTime.Now.AddSeconds(.5); if (t > shotUntil) shotUntil = t; Wake(); } }
+    void KeepFresh() { ReadyHover(); if ((Tuggable || ReadyHere) && hover && DateTime.Now < freshEnd) { var t = DateTime.Now.AddSeconds(.5); if (t > shotUntil) shotUntil = t; Wake(); } }
 
     void BuildFloat()
     {
         var notch = F<Grid>("Notch");
-        notch.PreviewMouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { if (!Tuggable) return; e.Handled = true; tugging = true; tugAt = Where(); notch.CaptureMouse(); };
+        notch.PreviewMouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { if (!Tuggable && !ReadyHere) return; e.Handled = true; tugging = true; tugAt = Where(); notch.CaptureMouse(); };
         notch.PreviewMouseMove += delegate { if (tugging) Tug(Where()); };
-        notch.PreviewMouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { if (!tugging) return; e.Handled = true; tugging = false; notch.ReleaseMouseCapture(); Enter(); OpenHere(); };
+        notch.PreviewMouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { if (!tugging) return; e.Handled = true; tugging = false; notch.ReleaseMouseCapture(); if (ReadyHere) { var odd = Array.FindAll(ready, CanJpg); if (odd.Length > 0) { ReadyJpg(odd); return; } } Enter(); OpenHere(); };
         notch.LostMouseCapture += delegate { tugging = false; };
     }
     void Tug(Point p)
     {
-        if ((p - tugAt).Length < 7 || fresh == null) return;
+        if ((p - tugAt).Length < 7) return; if (ReadyHere) { DragReady(); return; } if (fresh == null) return;
         tugging = false; F<Grid>("Notch").ReleaseMouseCapture(); var img = fresh; fresh = null; shotUntil = DateTime.Now; RefreshCompact(); hover = false; StepAside(1.2); Retarget(); Float(img, p);
     }
 

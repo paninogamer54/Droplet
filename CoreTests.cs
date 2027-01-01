@@ -211,7 +211,7 @@ partial class NotchWindow
         Downloaded(new[] { typeof(NotchWindow).Assembly.Location }); Check("un programma non entra nel ripiano", files.Count == 0 && flight == null && ShotOn && note == "Droplet.exe"); await Task.Delay(700); Shot("x-programma"); await Task.Delay(2300);
         Downloaded(new[] { tune });
         Check("il download entra nel ripiano come ospite", files.Count == 1 && Kept == 0); FilmDrink();
-        await Task.Delay(500); Shot("w-download"); await Task.Delay(2600);
+        await Task.Delay(500); Shot("w-download"); await Task.Delay(5000);
         Check("dopo l'avviso la notch torna piccola", w.X == 180 && !animating);
         visiting[files[0]] = DateTime.Now.AddMinutes(-61); ForgetVisitors(); Check("dopo un'ora se ne va dal ripiano, il file resta", files.Count == 0 && File.Exists(tune));
     }

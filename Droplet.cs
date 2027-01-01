@@ -38,7 +38,7 @@ static class Program
         using (var mutex = new System.Threading.Mutex(true, "DropletApp" + (test ? "Test" + part : ""), out first))
         {
             if (!first) return;
-            var app = new Application();
+            var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
             app.Run(new NotchWindow(test ? args[1] : null, part));
         }
     }
@@ -97,7 +97,7 @@ partial class NotchWindow : Window
         this.testDir = testDir;
         this.part = part;
         firstRun = testDir == null && !File.Exists(DataFile("impostazioni.txt"));
-        prefs = new Prefs(testDir != null ? null : DataFile("impostazioni.txt"));
+        bool first = testDir == null && !File.Exists(DataFile("impostazioni.txt")); prefs = new Prefs(testDir != null ? null : DataFile("impostazioni.txt")); if (first) FirstTime(prefs);
         Title = "Droplet";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -142,7 +142,7 @@ partial class NotchWindow : Window
             shotKey.Load(prefs["scorciatoia.foto"]); textKey.Load(prefs["scorciatoia.testo"]);
             AddClipboardFormatListener(hwnd);
             WatchDownloads();
-            chatKey.Load(prefs["scorciatoia.ai"]); LoadEditKey(); WatchAgents(); WatchDialogs();
+            chatKey.Load(prefs["scorciatoia.ai"]); LoadEditKey(); WatchAgents(); WatchDialogs(); WatchUpdates();
             HwndSource.FromHwnd(hwnd).AddHook(delegate(IntPtr hw, int msg, IntPtr wp, IntPtr lp, ref bool handled)
             {
                 if (msg == 0x0312) { if ((int)wp == 2) ShotKeyPressed(); else if ((int)wp == 3) TextKeyPressed(); else if ((int)wp == 4) StartSearch(); else if ((int)wp == 5) ChatKeyPressed(); else if ((int)wp == 6) EditKeyPressed(); else ToggleMic(); handled = true; }
@@ -185,9 +185,9 @@ partial class NotchWindow : Window
         index.Refresh(0);
         await StartMedia();
         // Firma iniziale: fa anche vedere dove si trova la notch
-        if (firstRun || prefs["benvenuto"] == "da finire") { StartTour(); return; }
-        holdUntil = DateTime.Now.AddSeconds(2.4);
-        await ShowBrand(1700);
+        if (firstRun || prefs["benvenuto"] == "da finire") { prefs["versione.vista"] = Version; StartTour(); return; }
+        bool updated = JustUpdated; holdUntil = DateTime.Now.AddSeconds(2.4);
+        await ShowBrand(1700); if (updated) TellNews();
     }
 
     async Task ShowBrand(int ms)
@@ -211,7 +211,7 @@ partial class NotchWindow : Window
     {
         double tw, th, tt = 6, tb = 12;
         if (fullscreen && !open && !Recording && countdown == 0 && !ShotOn && (!hinting || tourWait) && flight == null && !(MuteAlert && prefs.On("muto.schermointero"))) { tw = 150; th = 0; }
-        else if (open && Tall) { tw = OpenW; th = touring ? TourH : chatting ? ChatHeight : SearchHeight; tt = 14; tb = 30; }
+        else if (open && Tall) { tw = OpenW; th = offering ? telling ? NewsH : OfferH : touring ? TourH : chatting ? ChatHeight : SearchHeight; tt = 14; tb = 30; }
         else if (open) { tw = OpenW; th = OpenH; tt = 14; tb = 36; }
         else if (hinting) { tw = hintW; th = 30; }
         else if (HasActivity) { tw = 264; th = 30; }
@@ -375,7 +375,7 @@ partial class NotchWindow : Window
         {
             lastInside = now; KeepFresh();
             // Un attimo di attesa evita aperture accidentali mentre si va verso le schede del browser
-            if (hover && !open && !Tuggable && !tugging && (now - enteredAt).TotalMilliseconds > OpenDelay) OpenHere();
+            if (hover && !open && !Tuggable && !ReadyHere && !tugging && (now - enteredAt).TotalMilliseconds > OpenDelay) OpenHere();
         }
         else if (!open || ((now - lastInside).TotalMilliseconds > 350 && now > holdUntil))
         {
@@ -415,7 +415,7 @@ partial class NotchWindow : Window
             e.Effects = DropEffect(e);
             var got = (string[])e.Data.GetData(DataFormats.FileDrop); AddFiles(got); TourDropped(got.Length);
         };
-        F<Button>("AllJpg").Click += delegate { ToJpg(files.FindAll(CanJpg).ToArray()); };
+        F<Button>("AllJpg").Click += async delegate { await ToJpg(files.FindAll(CanJpg).ToArray()); };
         F<Button>("ClearShelf").Click += delegate { files.Clear(); visiting.Clear(); RefreshShelf(); };
         F<ScrollViewer>("ShelfScroll").PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e)
         {
@@ -589,12 +589,12 @@ partial class NotchWindow : Window
         if (rec) { acts.Add("rec"); acts.Add("mute"); }
         else if (MuteAlert) acts.Add("mute");
         if (timerActive) acts.Add("timer");
-        if (transfers.Count > 0) acts.Add("down");
+        if (LongTransfer) acts.Add("down");
         if (!chatting && (asking != null || unread)) acts.Add("ai");
         if (KeyWaiting && !chatting) acts.Add("key");
         if (Busy != null) acts.Add("agent");
         if (MusicShown) acts.Add("music");
-        if (Kept > 0 && transfers.Count == 0) acts.Add("files");
+        if (Kept > 0 && !LongTransfer) acts.Add("files");
         // Con la musica nella notch, l'AI non le ruba il posto: si stacca lei
         int drops = 2;
         if (!rec && acts.Contains("music"))
@@ -612,6 +612,7 @@ partial class NotchWindow : Window
         bool shot = (ShotOn || hinting) && !HudOn, failed = shot && !hinting && captureError != null;
         // A sinistra: di cosa si tratta
         if (shot) { if (!hinting && captureError == null && noteIcon != null) { shape = noteIcon; tint = Lagoon; } }
+        else if (HudOn && hudApp) shape = "NoteIcon";
         else if (HudOn) shape = hudVolume > 0 ? "SpeakerIcon" : "SpeakerOffIcon";
         else if (mute) { shape = "MicOffIcon"; tint = Coral; }
         else if (music) art = true;
@@ -631,7 +632,7 @@ partial class NotchWindow : Window
         else if (agent) { label = Busy.Waiting ? "Ti aspetta" : Long(Busy); if (Busy.Waiting) textTint = Amber; }
         else if (shelf) label = Kept + " file";
         else if (music) bars = true;
-        else if (mute) { label = "Sei muto"; textTint = Coral; }
+        else if (mute) { label = "Muto in Windows"; textTint = Coral; }
 
         bool plain = !shot && !HudOn && !rec, bar = plain && down && !timer && TransferPart() >= 0;
         leftAct = shot ? (noteIcon == "TextIcon" ? "text" : visiting.Count > 0 ? "files" : null) : rec ? "rec" : mute ? "mute" : music ? "music" : down ? "down" : chat ? "ai" : keys ? "key" : agent ? "agent" : shelf ? "files" : timer ? "timer" : null;
@@ -880,7 +881,7 @@ partial class NotchWindow : Window
         if (draggingOut || !e.Data.GetDataPresent(DataFormats.FileDrop)) { e.Effects = DragDropEffects.None; return; }
         e.Effects = DropEffect(e);
         if (!open) { Enter(); SetOpen(true); }
-        if (touring) { TourOver(true); return; }
+        if (offering) CloseOffer(); if (touring) { TourOver(true); return; }
         if (page != "Shelf") SelectPage("Shelf");
         SetDropHighlight(true);
     }
@@ -992,6 +993,7 @@ partial class NotchWindow : Window
             if (Tall) return;
             if (open)
             {
+                if (CtrlDown && NudgeApp(e.Delta)) return;
                 // Aperta: la rotellina fa scorrere le sezioni, una per volta
                 if ((DateTime.Now - lastStep).TotalMilliseconds < 170) return;
                 lastStep = DateTime.Now;
@@ -999,11 +1001,12 @@ partial class NotchWindow : Window
                 return;
             }
             enteredAt = DateTime.Now.AddMilliseconds(1200); // non si apre mentre regoli il volume
+            if (CtrlDown && NudgeApp(e.Delta)) return;
             float v = NudgeVolume(e.Delta);
             if (v >= 0) ShowHud(v);
         };
         F<Grid>("VolTrack").MouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; NudgeVolume(e.Delta); RefreshControls(); };
-        hudTimer.Tick += delegate { if (!HudOn) { hudTimer.Stop(); RefreshCompact(); } };
+        hudTimer.Tick += delegate { if (!HudOn) { hudTimer.Stop(); if (hudApp) { hudApp = false; if (!string.IsNullOrEmpty(title)) F<TextBlock>("Artist").Text = artist; } RefreshCompact(); } };
 
         var track = F<Grid>("VolTrack");
         Action<MouseEventArgs> set = delegate(MouseEventArgs e)
@@ -1028,8 +1031,10 @@ partial class NotchWindow : Window
     }
 
     public static float Loud = -1; // volume chiesto durante le prove
-    void ShowHud(float v)
+    static bool CtrlDown { get { return (GetAsyncKeyState(0x11) & 0x8000) != 0; } } // la notch non ha la tastiera: lo si chiede a Windows
+    void ShowHud(float v, bool app = false)
     {
+        hudApp = app; if (app && open) { var a = F<TextBlock>("Artist"); a.Text = "Volume solo di quest'app: " + Math.Round(v * 100) + "%"; }
         hudVolume = v;
         hudUntil = DateTime.Now.AddMilliseconds(1200);
         hudTimer.Start();
@@ -1115,9 +1120,9 @@ partial class NotchWindow : Window
         }
     }
 
-    void StartTimer(TimeSpan t)
+    void StartTimer(TimeSpan t, string name = null)
     {
-        timerTurn++; timerTotal = t; timerEnd = DateTime.Now + t; timerActive = true; timerPaused = timerDone = false;
+        timerName = name; timerTurn++; timerTotal = t; timerEnd = DateTime.Now + t; timerActive = true; timerPaused = timerDone = false;
         UpdateSecondTimer(); RefreshTimer();
     }
     void StopTimer() { timerActive = timerPaused = timerDone = false; UpdateSecondTimer(); RefreshTimer(); }
@@ -1154,7 +1159,7 @@ partial class NotchWindow : Window
     void RefreshTimer()
     {
         F<TextBlock>("SetText").Text = Math.Round(ruler.Value).ToString();
-        F<TextBlock>("TimerTitle").Visibility = timerDone ? Visibility.Visible : Visibility.Collapsed;
+        F<TextBlock>("TimerTitle").Text = timerName ?? "Tempo scaduto"; F<TextBlock>("TimerTitle").Visibility = timerDone ? Visibility.Visible : Visibility.Collapsed;
         F<StackPanel>("IdleTime").Visibility = timerDone ? Visibility.Collapsed : Visibility.Visible;
         if (!timerActive) runLiquid.Flow(0, 1); // al prossimo avvio il liquido risale dal fondo
         if (timerActive)
@@ -1165,7 +1170,7 @@ partial class NotchWindow : Window
         }
         F<Grid>("Idle").Visibility = timerActive ? Visibility.Collapsed : Visibility.Visible;
         F<Grid>("Running").Visibility = timerActive ? Visibility.Visible : Visibility.Collapsed;
-        F<TextBlock>("RunLabel").Text = timerPaused ? "In pausa" : "Timer";
+        F<TextBlock>("RunLabel").Text = (timerName ?? (timerPaused ? "In pausa" : "Timer")) + (timerName != null && timerPaused ? ", in pausa" : "");
         F<TextBlock>("RunText").Text = Fmt(timerActive ? Remaining : TimeSpan.Zero);
         F<Button>("TPause").Content = timerPaused ? "\uF5B0" : "\uF8AE";
         RefreshCompact();
@@ -1252,6 +1257,7 @@ partial class NotchWindow : Window
             if (part == "20") { await TestSky(); goto end; }
             if (part == "21") { await TestCards(); goto end; }
             if (part == "24") { await TestLook(); goto end; }
+            if (part == "27") { await TestRefine(); goto end; }
             if (part == "25" || part == "26") { await TestDrops(); goto end; }
             if (part == "23") { await TestGlass(); goto end; }
             if (part == "22") { await TestLight(); goto end; }

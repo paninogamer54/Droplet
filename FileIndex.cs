@@ -49,7 +49,7 @@ sealed class FileIndex
     public bool Ready { get { return ever; } }
     public double Seconds; public bool Gentle; public int AppCount { get { return apps.Count; } }
     public string[] Roots; // per le prove; altrimenti tutti i dischi fissi
-    public Action Updated;
+    public Action Updated; public volatile Dictionary<string, int> Recent; // nomi aperti di recente, e quanto pesano
 
     // Maiuscole e accenti non contano
     static readonly char[] Fold = MakeFold();
@@ -278,7 +278,7 @@ sealed class FileIndex
             var t = a.Name.ToCharArray(); double s = Score(t, 0, t.Length, words, loose);
             if (s > 0) Keep(result, max, s + 30, delegate { return new Hit { Name = a.Name, Path = a.Path, Where = a.Where, App = true }; });
         }
-        var d = data; int count = d.Count, hour = (int)(DateTime.UtcNow.ToFileTimeUtc() / 600000000 / 60);
+        var recent = Recent; var d = data; int count = d.Count, hour = (int)(DateTime.UtcNow.ToFileTimeUtc() / 600000000 / 60);
         var top = new List<KeyValuePair<double, int>>(); double floor = 0;
         for (int i = 0; i < count; i++)
         {
@@ -294,6 +294,7 @@ sealed class FileIndex
             }
             int age = hour - e.Stamp;
             s += e.Rank + (age < 24 ? 9 : age < 24 * 7 ? 7 : age < 24 * 30 ? 4 : age < 24 * 365 ? 1 : 0) - Math.Min(8, e.Len * .08) + ((e.Kind & 1) != 0 ? 3 : 0);
+            if (recent != null && recent.Count > 0 && (top.Count < max || s + 14 > floor)) { int plus; if (recent.TryGetValue(d.Name(i), out plus)) s += plus; }
             if (top.Count >= max && s <= floor) continue;
             int at = top.FindIndex(delegate(KeyValuePair<double, int> x) { return s > x.Key; });
             top.Insert(at < 0 ? top.Count : at, new KeyValuePair<double, int>(s, i));

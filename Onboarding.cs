@@ -36,7 +36,7 @@ partial class NotchWindow
     }
     void OpenTour(int step)
     {
-        tourWait = false; EndHint(); touring = true; searchTurn++; host.Height = TallH; tourFace = null; F<Grid>("Tour").Children.Clear();
+        tourWait = false; EndHint(); touring = true; searchTurn++; host.Height = TallH; tourFace = null; F<Grid>("Tour").Height = TourH; F<Grid>("Tour").Children.Clear();
         var g = F<Grid>("Tour"); g.Visibility = Visibility.Visible; g.IsHitTestVisible = true; Fade(g, 1, 180, 10); ShowStep(step);
         if (open) Retarget(); else SetOpen(true);
         var o = F<Grid>("Open"); o.IsHitTestVisible = false; Fade(o, 0, 80, 0);
@@ -144,7 +144,7 @@ partial class NotchWindow
     // Durante la presentazione i tasti si accendono e basta. Vero = ci ha pensato lei
     bool TourKey(string what)
     {
-        if (tourWait) { EndTour(false); return false; } if (!touring) return false; Border c; if (tourAt != 2 || !tourKeys.TryGetValue(what, out c)) return true;
+        if (offering) { if (fetching) return true; CloseOffer(); return false; } if (tourWait) { EndTour(false); return false; } if (!touring) return false; Border c; if (tourAt != 2 || !tourKeys.TryGetValue(what, out c)) return true;
         c.Tag = "visto"; c.Background.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0xE0, 0x12, 0x46, 0x3B), TimeSpan.FromMilliseconds(160)));
         var z = new ScaleTransform(.94, .94); c.RenderTransformOrigin = new Point(.5, .5); c.RenderTransform = z; var a = new DoubleAnimation(1, TimeSpan.FromMilliseconds(320)) { EasingFunction = new BackEase { Amplitude = .6, EasingMode = EasingMode.EaseOut } }; z.BeginAnimation(ScaleTransform.ScaleXProperty, a); z.BeginAnimation(ScaleTransform.ScaleYProperty, a);
         foreach (UIElement cap in ((StackPanel)((StackPanel)c.Child).Children[0]).Children) ((TextBlock)((Border)cap).Child).Foreground = new SolidColorBrush(Lagoon);

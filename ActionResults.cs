@@ -36,10 +36,12 @@ partial class NotchWindow
         };
     }
 
+    Action undoLast; // annulla l'ultima cosa fatta, se si puo'
     UIElement UndoLink(Turn t)
     {
-        var u = new TextBlock { Text = "Annulla", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Amber), HorizontalAlignment = HorizontalAlignment.Right, Cursor = Cursors.Hand, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 44, 0), ToolTip = "Rimetti tutto com'era" };
-        u.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; if (t.Undo == null) return; var back = t.Undo; t.Undo = null; back(); u.Text = "Annullato"; u.Foreground = Quiet_; u.Cursor = Cursors.Arrow; };
+        var u = new TextBlock { Text = "Annulla", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Amber), HorizontalAlignment = HorizontalAlignment.Right, Cursor = Cursors.Hand, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 44, 0), ToolTip = "Rimetti tutto com'era (Ctrl+Z)" };
+        Action undo = delegate { if (t.Undo == null) return; var back = t.Undo; t.Undo = null; back(); u.Text = "Annullato"; u.Foreground = Quiet_; u.Cursor = Cursors.Arrow; }; undoLast = undo;
+        u.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; undo(); };
         return u;
     }
 

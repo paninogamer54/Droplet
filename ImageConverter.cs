@@ -27,11 +27,11 @@ partial class NotchWindow
             b.MouseEnter += delegate { b.Background = new SolidColorBrush(Lagoon); word.Foreground = new SolidColorBrush(LagoonDeep); };
             b.MouseLeave += delegate { b.Background = new SolidColorBrush(LagoonDeep); word.Foreground = new SolidColorBrush(Lagoon); };
         }
-        b.MouseDown += delegate(object s, MouseButtonEventArgs e) { if (e.ChangedButton != MouseButton.Left) return; e.Handled = true; ToJpg(new[] { path }); };
+        b.MouseDown += delegate(object s, MouseButtonEventArgs e) { if (e.ChangedButton != MouseButton.Left) return; e.Handled = true; var t = ToJpg(new[] { path }); };
         return b;
     }
 
-    async void ToJpg(string[] paths)
+    async Task ToJpg(string[] paths)
     {
         var todo = Array.FindAll(paths, delegate(string p) { return CanJpg(p) && !converting.Contains(p); });
         foreach (var p in todo) { converting.Add(p); jpgError.Remove(p); }

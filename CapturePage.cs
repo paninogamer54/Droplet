@@ -165,7 +165,7 @@ partial class NotchWindow
         if (mode == 1) return TargetWindow() ?? Grab.Screen;
         var before = Native.GetForegroundWindow();
         var img = await Task.Run(delegate { Grab.DwmFlush(); Grab.DwmFlush(); return Grab.Image(Grab.Screen); });
-        var r = await new Picker(img, PxPerDip).Pick();
+        var r = await new Picker(img, PxPerDip, lastArea).Pick();
         SetForegroundWindow(before);
         if (r != null) { lastArea = r; picked = img; }
         return r;
@@ -218,7 +218,7 @@ partial class NotchWindow
     int Tips { get { int n; return testDir != null ? 9 : int.TryParse(prefs["ritaglio.visto"], out n) ? n : 0; } set { prefs["ritaglio.visto"] = value.ToString(); } } // il suggerimento si da' solo le prime volte
     void Notice(BitmapSource img, string text, string icon)
     {
-        note = text; noteIcon = icon; captureError = null;
+        note = text; noteIcon = icon; captureError = null; ready = null;
         shotUntil = DateTime.Now.AddSeconds(text == null ? 1.7 : 2.4);
         ShowShot(img);
     }
@@ -255,7 +255,7 @@ partial class NotchWindow
                 var f = flight;
                 flight.Close(); flight = null;
                 w.V += 230; // un piccolo sussulto mentre ingoia
-                if (!f.Silent) Notice(f.Image, f.Note, null);
+                if (!f.Silent) Notice(f.Image, f.Note, null); if (f.Files != null) FreshFiles(f.Files);
                 HideFromCapture();
             }
         }
@@ -297,8 +297,8 @@ partial class NotchWindow
         }
         Verdict(F<Grid>("CCheck"), captureError == null);
         RefreshCompact();
-        do await Task.Delay(Math.Max(20, (int)(shotUntil - DateTime.Now).TotalMilliseconds + 30)); while (ShotOn && until <= shotUntil && captureError == null && fresh != null);
-        if (!ShotOn) { captureError = null; fresh = null; RefreshCompact(); Wake(); }
+        do await Task.Delay(Math.Max(20, (int)(shotUntil - DateTime.Now).TotalMilliseconds + 30)); while (ShotOn && until <= shotUntil && captureError == null && (fresh != null || ready != null));
+        if (!ShotOn) { captureError = null; fresh = null; ready = null; RefreshCompact(); Wake(); }
     }
 
     // ---------- Video ----------
@@ -415,7 +415,7 @@ class Flight
 {
     public readonly BitmapSource Image;
     public readonly Canvas Stage;
-    public double Progress; public string Note; public bool Silent;
+    public double Progress; public string Note; public bool Silent; public string[] Files;
     const double Time = .34;
     readonly Window window; readonly Rect from; readonly double middle; readonly Border flash; readonly MatrixTransform move = new MatrixTransform();
     readonly Border picture; readonly double intro;
@@ -470,23 +470,25 @@ class Picker
     readonly Rectangle edge = new Rectangle { Stroke = new SolidColorBrush(Color.FromRgb(0x4D, 0xE8, 0xC2)), StrokeThickness = 1.5, Visibility = Visibility.Collapsed };
     readonly TextBlock size = new TextBlock { Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold };
     readonly Border tag, hint; readonly double k; readonly double sw, sh;
-    Point start; bool dragging;
+    Point start; bool dragging; Int32Rect? again; readonly Rectangle ghost = new Rectangle { Stroke = new SolidColorBrush(Color.FromArgb(0xB0, 0x4D, 0xE8, 0xC2)), StrokeThickness = 1.5, StrokeDashArray = new DoubleCollection { 4, 4 }, RadiusX = 3, RadiusY = 3 };
 
-    public Picker(BitmapSource screen, double k)
+    public Picker(BitmapSource screen, double k, Int32Rect? again = null)
     {
+        this.again = again;
         this.k = k; sw = screen.PixelWidth / k; sh = screen.PixelHeight / k;
         var c = new Canvas { Width = sw, Height = sh, Background = Brushes.Black };
         var img = new Image { Source = screen, Width = sw, Height = sh, Stretch = Stretch.Fill };
         RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
         c.Children.Add(img);
         c.Children.Add(new Path { Fill = new SolidColorBrush(Color.FromArgb(0x78, 0, 0, 0)), Data = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(0, 0, sw, sh)), hole) });
+        if (again != null) { ghost.Width = again.Value.Width / k + 3; ghost.Height = again.Value.Height / k + 3; Canvas.SetLeft(ghost, again.Value.X / k - 1.5); Canvas.SetTop(ghost, again.Value.Y / k - 1.5); c.Children.Add(ghost); }
         c.Children.Add(edge);
         tag = Pill(size); tag.Visibility = Visibility.Collapsed; c.Children.Add(tag);
-        hint = Pill(new TextBlock { Text = "Trascina per scegliere l'area     Esc per annullare", Foreground = Brushes.White, FontSize = 13 });
+        hint = Pill(new TextBlock { Text = "Trascina per scegliere l'area     " + (again != null ? "Invio: la stessa di prima     " : "") + "Esc per annullare", Foreground = Brushes.White, FontSize = 13 });
         hint.Measure(new Size(900, 100)); Canvas.SetLeft(hint, (sw - hint.DesiredSize.Width) / 2); Canvas.SetTop(hint, sh * .82);
         c.Children.Add(hint);
         window = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, Left = 0, Top = 0, Width = sw, Height = sh, Content = c, Cursor = Cursors.Cross, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), Title = "Droplet: scegli un'area" };
-        window.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Escape) End(null); };
+        window.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Escape) End(null); else if (e.Key == Key.Enter && !dragging) Same(); };
         window.MouseRightButtonUp += delegate { End(null); };
         window.Deactivated += delegate { End(null); };
         window.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { Begin(e.GetPosition(c)); window.CaptureMouse(); };
@@ -499,7 +501,7 @@ class Picker
     public Task<Int32Rect?> Pick() { window.Show(); window.Activate(); window.Focus(); return done.Task; }
     public Task<Int32Rect?> Result { get { return done.Task; } }
 
-    public void Begin(Point p) { start = p; dragging = true; hint.Visibility = Visibility.Collapsed; edge.Visibility = tag.Visibility = Visibility.Visible; Drag(p); }
+    public void Begin(Point p) { start = p; dragging = true; hint.Visibility = ghost.Visibility = Visibility.Collapsed; edge.Visibility = tag.Visibility = Visibility.Visible; Drag(p); }
     Int32Rect? Pixels()
     {
         var r = hole.Rect;
@@ -521,7 +523,9 @@ class Picker
         var r = Pixels();
         if (r != null) { End(r); return; }
         // Solo un clic: si riparte
-        hole.Rect = new Rect(-10, -10, 0, 0); edge.Visibility = tag.Visibility = Visibility.Collapsed; hint.Visibility = Visibility.Visible;
+        hole.Rect = new Rect(-10, -10, 0, 0); edge.Visibility = tag.Visibility = Visibility.Collapsed; hint.Visibility = ghost.Visibility = Visibility.Visible;
     }
+    // Una diapositiva dopo l'altra, lo stesso riquadro di un video: non serve ritagliarlo ogni volta
+    public void Same() { if (again != null) End(again); }
     void End(Int32Rect? r) { if (done.TrySetResult(r)) window.Close(); }
 }

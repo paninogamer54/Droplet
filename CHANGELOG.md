@@ -8,6 +8,31 @@ Il numero cresce solo quando chi usa Droplet se ne accorge:
 
 I piccoli ritocchi escono con la versione successiva.
 
+## 0.5.1 (1 gennaio 2027)
+
+### Nuovo
+
+- **Aggiornamenti:** quando esce una nuova versione te lo dico io e si installa con un clic. Poi ti mostro cosa è cambiato.
+- **Timer da Cerca:** scrivi "timer 10 pasta" o "alle 18:30 chiamare Luca" e premi Invio.
+- **Appunti fissati:** ciò che usi sempre resta in testa anche dopo un riavvio, cifrato.
+- **Volume della musica:** Ctrl+rotellina sulla notch cambia solo ciò che suona.
+- **Riprendi:** per dieci minuti ritrovi la chat appena chiusa.
+
+### Migliorato
+
+- **Collegare l'AI:** "Gratis con Google" ti indica i pulsanti giusti, anche se devi prima accedere.
+- **Guida sullo schermo:** se non è sicura mostra due scelte, e se un clic non cambia nulla prova altro.
+- **Cerca:** trova anche le cose copiate, e i file aperti di recente vengono prima.
+- **Download:** un file appena arrivato si trascina dalla notch. HEIC e WebP diventano JPG con un clic.
+- **AI sul testo:** sui testi stranieri parte da Traduci e impara cosa scegli in ogni programma.
+- **Cattura:** Invio riprende la stessa area di prima.
+- **Annulla:** nella chat Ctrl+Z annulla l'ultima azione sui file.
+
+### Corretto
+
+- Dopo una sospensione del PC il vetro poteva restare nero.
+- Una chiave di Google appena creata veniva rifiutata, perché può metterci un minuto ad attivarsi.
+
 ## 0.5.0 (1 gennaio 2027)
 
 - **Vetro:** quando la notch si allunga, in basso il nero diventa vetro e lascia vedere quello che c'è dietro. I pulsanti si staccano come gocce.

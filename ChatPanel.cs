@@ -28,7 +28,7 @@ partial class NotchWindow
             if (enteringKey) return BarH;
             if (choosing) return BarH + PickH;
             if (plan != null && passage == null) { var p = F<StackPanel>("PlanBox"); p.Measure(new Size(436, double.PositiveInfinity)); return BarH + p.DesiredSize.Height + 14; }
-            if (service == null) return BarH;
+            if (service == null) return BarH + 22;
             if (passage != null) return EditHeight;
             if (talk.Count == 0) return BarH;
             var l = F<StackPanel>("ChatLog");
@@ -45,7 +45,7 @@ partial class NotchWindow
         if (service != null && !service.Local && !ai.HasKey(service.Id)) service = null;
         foreach (var n in new[] { "ChatScroll", "Brains", "Passage", "PlanBox" }) F<FrameworkElement>(n).Visibility = Visibility.Collapsed; // li accende Swap, uno alla volta
         var box = F<TextBox>("ChatBox"); var key = F<PasswordBox>("KeyBox");
-        box.TextChanged += delegate { ChatGhost(); if (passLang && passage != null) { langAt = 0; DrawLangs(); } if (choosing) { pickAt = 0; DrawModels(); } };
+        box.TextChanged += delegate { ChatGhost(); if (box.Text.Length > 0) F<Border>("ChatBack").Visibility = Visibility.Collapsed; if (passLang && passage != null) { langAt = 0; DrawLangs(); } if (choosing) { pickAt = 0; DrawModels(); } };
         box.PreviewKeyDown += delegate(object s, KeyEventArgs e)
         {
             if (plan != null && (e.Key == Key.Enter || e.Key == Key.Escape)) { e.Handled = true; plan.Answer.TrySetResult(e.Key == Key.Enter); return; }
@@ -55,6 +55,8 @@ partial class NotchWindow
             else if (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && asking == null && PasteShot()) e.Handled = true;
             else if (e.Key == Key.Back && shot != null && box.Text.Length == 0) { e.Handled = true; Attach(null); }
             else if (e.Key == Key.Escape) { e.Handled = true; if (asking != null) StopAsking(); else StopChat(true); }
+            else if (e.Key == Key.Up && box.Text.Length == 0 && CanResume) { e.Handled = true; Resume(); }
+            else if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && box.Text.Length == 0 && talk.Count > 0 && undoLast != null) { e.Handled = true; undoLast(); }
             else if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; NewTalk(); }
             else if (e.Key == Key.PageDown || e.Key == Key.PageUp) { e.Handled = true; var v = F<ScrollViewer>("ChatScroll"); v.ScrollToVerticalOffset(v.VerticalOffset + (e.Key == Key.PageDown ? 180 : -180)); }
         };
@@ -67,6 +69,7 @@ partial class NotchWindow
         F<Border>("ChatChip").MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; Choose(!choosing); };
         BuildKeyEnd(); WireChoice(); BuildEdit(); BuildSee(); BuildPlan();
         F<Button>("UseLocal").Click += delegate { UseLocal(); };
+        var free = F<Button>("UseGoogle"); lit[free] = true; free.Background = new SolidColorBrush(Color.FromArgb(0xB8, LagoonDeep.R, LagoonDeep.G, LagoonDeep.B)); ((TextBlock)((StackPanel)free.Content).Children[0]).Foreground = new SolidColorBrush(Lagoon); free.Click += delegate { FreeKey(); }; F<Border>("ChatBack").MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; Resume(); };
         F<Button>("UseKey").Click += delegate { EnterKey(true); };
         F<Button>("AiPill").Click += delegate { StartChat(); };
         ai.Think = prefs["ai.ragiona"] == "si";
@@ -116,11 +119,20 @@ partial class NotchWindow
         if (!chatting) return;
         bool over = !keep && asking == null && passage == null;
         if (choosing) Choose(false);
-        chatting = enteringKey = false; if (over) { talk.Clear(); shot = null; unread = false; lock (ids) ids.Clear(); }
+        chatting = enteringKey = false; if (over) { if (talk.Count > 0 && !talk[talk.Count - 1].Failed) { lastTalk = new List<Turn>(talk); lock (ids) lastIds = new Dictionary<string, string>(ids); lastEnd = DateTime.Now; } talk.Clear(); shot = null; unread = false; lock (ids) ids.Clear(); }
         CloseEdit(); F<PasswordBox>("KeyBox").Clear();
         var g = F<Grid>("Chat"); g.IsHitTestVisible = false; Sink(g, 170);
         StepAside(.7); Retarget(); LeaveKeyboard(giveBack); RefreshAi(); RefreshCompact();
         Settle(g);
+    }
+
+    // Chiusa per sbaglio: per qualche minuto si puo' riprendere. Di suo la chat riparte sempre vuota, e su disco non resta nulla
+    List<Turn> lastTalk; Dictionary<string, string> lastIds; DateTime lastEnd; const double KeepMinutes = 10;
+    bool CanResume { get { if (lastTalk != null && (DateTime.Now - lastEnd).TotalMinutes > KeepMinutes) { lastTalk = null; lastIds = null; } return lastTalk != null && talk.Count == 0 && asking == null; } }
+    void Resume()
+    {
+        if (!CanResume || !chatting || service == null) return; var old = lastTalk; lastTalk = null; lock (ids) { ids.Clear(); foreach (var p in lastIds) ids[p.Key] = p.Value; } lastIds = null;
+        foreach (var t in old) { talk.Add(t); AddTurn(t); } RefreshAi(); Retarget(); if (Live) F<TextBox>("ChatBox").Focus();
     }
 
     bool Live { get { return testDir == null || part == "14" || part == "26"; } } // in quasi tutte le prove la tastiera resta a chi sta lavorando
@@ -154,7 +166,7 @@ partial class NotchWindow
         if (text.Length == 0 || asking != null || service == null) return;
         var goal = shot == null && prefs.On("ai.strumenti") ? GuideFor(text) : null; if (goal != null) { F<TextBox>("ChatBox").Text = ""; var front = searchedFrom; StopChat(true); StartGuide(goal, front); return; }
         var seen = shot; shot = null;
-        var me = asking = new CancellationTokenSource(); question = text; slowAnswer = false; Patience(me); var w = work = new Work { Ask = text, Small = service.Local, Past = talk.Count > 0 ? talk[talk.Count - 1].Question + " " + talk[talk.Count - 1].Answer : "" }; var kit = prefs.On("ai.strumenti") ? MakeKit(w) : null;
+        var me = asking = new CancellationTokenSource(); question = text; if (talk.Count == 0) lastTalk = null; slowAnswer = false; Patience(me); var w = work = new Work { Ask = text, Small = service.Local, Past = talk.Count > 0 ? talk[talk.Count - 1].Question + " " + talk[talk.Count - 1].Answer : "" }; var kit = prefs.On("ai.strumenti") ? MakeKit(w) : null;
         F<TextBox>("ChatBox").Text = ""; RefreshAi(); RefreshCompact();
         var s = service; var m = model; Turn turn; var sent = kit != null ? WithShelf(text) : text; if (kit != null && seen == null && AskHow(text) && AppThere) { string app, id; Front.Describe(searchedFrom, out app, out id); sent += "\n\n[Davanti l'utente ha aperto: " + (app ?? "un programma") + ". Se la domanda riguarda quello o il sito che ci sta guardando, chiama guida invece di spiegare a parole.]"; }
         try
@@ -204,7 +216,7 @@ partial class NotchWindow
             var copy = new TextBlock { Text = "Copia", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Lagoon), HorizontalAlignment = HorizontalAlignment.Right, Cursor = Cursors.Hand, Padding = new Thickness(10, 4, 6, 4) };
             copy.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; if (testDir == null && PutClip(new Clip { Text = t.Answer })) { ownCopy = 0; ClipboardChanged(); copy.Text = "Copiato"; } };
             top.Children.Add(copy);
-            if (t.Undo != null) top.Children.Add(UndoLink(t));
+            undoLast = null; if (t.Undo != null) top.Children.Add(UndoLink(t));
         }
         g.Children.Add(top); if (t.Card != null && !t.CardLast) g.Children.Add(t.Card());
         g.Children.Add(t.Failed ? (UIElement)new TextBlock { Text = t.Answer, FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Coral), Margin = new Thickness(6, 0, 6, 4) } : Reply(t));
@@ -233,6 +245,8 @@ partial class NotchWindow
         bool edit = passage != null && !enteringKey && !setup && !choosing, ask = plan != null && passage == null && !enteringKey && !setup && !choosing, read = passage == null && !ask && !enteringKey && !setup && !choosing && talk.Count > 0;
         Swap(F<ScrollViewer>("ChatScroll"), read, setup || edit || choosing); Swap(F<Grid>("Brains"), choosing, read || edit || setup); Swap(F<StackPanel>("Passage"), edit, read || setup || choosing);
         Swap(F<StackPanel>("PlanBox"), ask, read || edit || setup || choosing);
+        F<TextBlock>("SetupNote").Visibility = setup ? Visibility.Visible : Visibility.Collapsed;
+        F<Border>("ChatBack").Visibility = CanResume && service != null && !enteringKey && !choosing && passage == null && !wait && shot == null && F<TextBox>("ChatBox").Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         DrawEdit();
         F<TextBox>("ChatBox").Visibility = enteringKey || service == null ? Visibility.Collapsed : Visibility.Visible;
         F<TextBox>("ChatBox").IsReadOnly = passage != null ? passing != null : wait;
@@ -339,20 +353,21 @@ partial class NotchWindow
     void BuildKeyEnd()
     {
         keyGo = DropButton("Crea una chiave con Google"); keyBack = DropButton("Indietro"); keyBack.Margin = new Thickness(8, 0, 0, 0); F<StackPanel>("KeyEnd").Children.Add(keyGo); F<StackPanel>("KeyEnd").Children.Add(keyBack);
-        keyGo.Click += delegate { if (!enteringKey) return; if (keyOwner != null) { SaveKey(); return; } WaitKey(true); StopChat(false); try { launch(KeyPage, ""); } catch { Fail("Non si apre il browser"); } };
+        keyGo.Click += delegate { if (!enteringKey) return; if (keyOwner != null) { SaveKey(); return; } FreeKey(); };
         keyBack.Click += delegate { if (enteringKey && !checking) EnterKey(false); };
     }
     // Un accesso puo' essere lungo (password, codice sul telefono, account nuovo): la pillola resta li' e lo dice, fino a un'ora
+    void FreeKey() { if (!chatting) return; WaitKey(true); StopChat(false); try { launch(KeyPage, ""); } catch { Fail("Non si apre il browser"); } }
     void WaitKey(bool on)
     {
         if (!on && keyWait == DateTime.MinValue) return;
-        keyWait = on ? DateTime.Now.AddHours(1) : DateTime.MinValue; if (keyEnd != null) keyEnd.Stop(); keyEnd = null;
+        keyWait = on ? DateTime.Now.AddHours(1) : DateTime.MinValue; if (on) RunKeyGuide(); else EndKeyGuide(); if (keyEnd != null) keyEnd.Stop(); keyEnd = null;
         if (on) { keyEnd = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(60.1) }; keyEnd.Tick += delegate { WaitKey(false); }; keyEnd.Start(); }
         RefreshAi(); RefreshCompact();
     }
     void KeyArrived(string k)
     {
-        if (capturing || Recording || countdown > 0 || touring) return; WaitKey(false);
+        if (offering && !fetching) CloseOffer(); if (capturing || Recording || countdown > 0 || touring) return; WaitKey(false);
         if (!chatting) StartChat(); if (!chatting) return; if (!enteringKey) EnterKey(true); F<PasswordBox>("KeyBox").Password = k.Trim();
     }
 
@@ -376,7 +391,12 @@ partial class NotchWindow
         KeyHint(null); checking = true; KeySays("Controllo…", Color.FromRgb(0xA3, 0xA3, 0xAA)); RefreshAi();
         try
         {
-            l = await Task.Run(delegate { return ai.Models(s, k, CancellationToken.None); });
+            for (int i = 0; ; i++)
+            {
+                try { l = await Task.Run(delegate { return ai.Models(s, k, CancellationToken.None); }); break; }
+                catch (AiError e) { if (!NewKey(s, k) || i >= WakeTries || !e.Message.EndsWith("non valida")) throw; }
+                if (turn == keyTurn) KeySays("Google la attiva…", Color.FromRgb(0xA3, 0xA3, 0xAA)); await Task.Delay(wakeWait); if (turn != keyTurn && chatting) return;
+            }
             if (l.Count == 0) error = "Nessun modello per chattare";
         }
         catch (AiError e) { error = e.Message; }

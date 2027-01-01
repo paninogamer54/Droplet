@@ -126,8 +126,10 @@ partial class NotchWindow
             prefs["apertura"] = prefs["apertura"] == null ? "clic" : prefs["apertura"] == "clic" ? "rapida" : null;
         });
         Tile(0, 2, "WindowIcon", "Finestre grandi", delegate { return prefs.On("assottiglia"); }, delegate { return prefs.On("assottiglia") ? "Si assottiglia" : "Resta uguale"; }, delegate { Flip("assottiglia"); Retarget(); });
-        Tile(0, 3, "DropTile", "Droplet " + Version, delegate { return true; }, delegate { return "Pagina su GitHub"; }, delegate { if (testDir == null) launch("https://github.com/paninogamer54/Droplet", ""); });
+        Tile(0, 3, "DropTile", "Droplet " + Version, delegate { return true; }, delegate { return newer != null ? "Aggiorna alla " + newer.Number : "Pagina su GitHub"; }, delegate { if (newer != null) Offer(); else if (testDir == null) launch("https://github.com/paninogamer54/Droplet", ""); });
 
+        Tile(0, 4, "DownIcon", "Nuove versioni", delegate { return UpdatesOn; }, delegate { return UpdatesOn ? "Te lo dico io" : "Non controllo"; }, delegate { Flip("aggiornamenti"); });
+        Tile(0, 5, "SparkIcon", "Cosa c'è di nuovo", delegate { return true; }, delegate { return "Nella " + Version; }, delegate { TellNews(true); });
         Tile(1, 0, "KeysIcon", "Muto rapido", delegate { return hotkey != null; }, delegate { return hotkey ?? (prefs["scorciatoia"] == "no" ? "Spento" : "Tasti occupati"); }, NextHotkey);
         Tile(1, 1, "MicOffIcon", "Avviso muto", delegate { return prefs.On("muto.schermointero"); }, delegate { return prefs.On("muto.schermointero") ? "Anche nei giochi" : "Non nei giochi"; }, delegate { Flip("muto.schermointero"); Retarget(); });
         Tile(1, 2, "TimerIcon", "Fine timer", delegate { return prefs.On("suono"); }, delegate { return prefs.On("suono") ? "Con suono" : "In silenzio"; }, delegate { Flip("suono"); });
@@ -147,7 +149,7 @@ partial class NotchWindow
         Tile(4, 1, "ChatIcon", "Tasti per la chat", delegate { return chatKey.Name != null; }, delegate { return chatKey.Label(prefs["scorciatoia.ai"]); }, delegate { prefs["scorciatoia.ai"] = chatKey.Next(); });
         Tile(4, 2, "PenIcon", "AI sul testo", delegate { return prefs["scorciatoia.testi"] != "no"; }, delegate { return EditKeyLabel; }, NextEditKey);
         Tile(4, 3, "KeyIcon", "Chiave per l'AI", delegate { return true; }, delegate { return "Aggiungine una"; }, delegate { if (testDir == null) { StartChat(); EnterKey(true); } });
-        Tile(3, 4, "SparkIcon", "File pronto", delegate { return ReadyOn; }, delegate { return ReadyOn ? "Quando devi allegare" : "Spento"; }, delegate { Flip("file.pronto"); });
+        Tile(3, 4, "SparkIcon", "File pronto", delegate { return ReadyOn; }, delegate { return ReadyOn ? "Quando devi allegare" : "Spento"; }, delegate { Flip("file.pronto"); prefs["file.abitudini"] = null; }); // riaccendendola si riparte da capo
         Tile(4, 4, "PenIcon", "Testo corretto", delegate { return true; }, delegate { return prefs.On("testi.accanto") ? "Accanto al testo" : "Nella notch"; }, delegate { Flip("testi.accanto"); });
         SectionsTile();
         ShowSettings(-1);

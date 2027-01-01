@@ -166,6 +166,10 @@ partial class NotchWindow
     readonly List<Transfer> transfers = new List<Transfer>();
     readonly Dictionary<string, TransferCard> cards = new Dictionary<string, TransferCard>();
 
+    // Nella notch chiusa solo cio' che si fa aspettare davvero: un download di pochi secondi lo dice gia' il browser
+    const double LongAfter = 8;
+    bool LongTransfer { get { return transfers.Exists(delegate(Transfer t) { return testDir != null || (DateTime.UtcNow - t.Born).TotalSeconds > LongAfter; }); } }
+
     void ShowTransfers(Transfer[] now)
     {
         bool changed = now.Length != transfers.Count;
