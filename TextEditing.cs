@@ -1,4 +1,4 @@
-// L'AI sul testo selezionato: lo legge da qualsiasi app, lo corregge, traduce o riassume, e lo rimette al suo posto.
+﻿// L'AI sul testo selezionato: lo legge da qualsiasi app, lo corregge, traduce o riassume, e lo rimette al suo posto.
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -49,13 +49,13 @@ partial class NotchWindow
         F<Button>("AiText").Click += delegate { EditKeyPressed(); };
         for (int i = 0; i < Jobs.Length; i++)
         {
-            var job = Jobs[i]; int n = i; var b = PassButton(job.Name, 140); b.Margin = new Thickness(i == 0 ? 0 : 8, 0, 0, 0);
+            var job = Jobs[i]; int n = i; var b = DropButton(job.Name); b.Width = 140; b.Margin = new Thickness(i == 0 ? 0 : 8, 0, 0, 0);
             b.Click += delegate { passAt = n; if (job.Name == "Traduci") Languages(true); else RunEdit(job); };
             b.MouseEnter += delegate { if (passing == null) { passAt = n; DrawEdit(); } };
             passJobs.Add(b); F<StackPanel>("PassJobs").Children.Add(b);
         }
-        passPut = PassButton("Sostituisci", 140); passPut.Click += delegate { PutPassage(); };
-        passTake = PassButton("Copia", 140); passTake.Click += delegate { TakePassage(); };
+        passPut = DropButton("Sostituisci"); passPut.Click += delegate { PutPassage(); };
+        passTake = DropButton("Copia"); passTake.Click += delegate { TakePassage(); };
         F<StackPanel>("PassEnd").Children.Add(passPut); F<StackPanel>("PassEnd").Children.Add(passTake);
         F<ScrollViewer>("PassScroll").ScrollChanged += delegate(object s, ScrollChangedEventArgs e) { var v = (ScrollViewer)s; bool more = v.ScrollableHeight - v.VerticalOffset > 2; if (more != (v.OpacityMask != null)) v.OpacityMask = more ? below : null; };
         F<ScrollViewer>("PassScroll").PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; var v = (ScrollViewer)s; v.ScrollToVerticalOffset(v.VerticalOffset - e.Delta * .5); };
@@ -65,6 +65,8 @@ partial class NotchWindow
     {
         return new Button { Style = (Style)host.FindResource("Soft"), Width = width, Height = 40, Focusable = false, Content = new TextBlock { Text = text, FontSize = 13, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center } };
     }
+
+    Button DropButton(string text) { var b = PassButton(text, Half); b.Style = (Style)host.FindResource("Goccia"); return b; } // sta in una goccia di vetro sotto la notch
 
     double EditHeight { get { var p = F<StackPanel>("Passage"); DrawEdit(); p.UpdateLayout(); p.Measure(new Size(452, double.PositiveInfinity)); return BarH + p.DesiredSize.Height + 14; } }
 
@@ -76,13 +78,12 @@ partial class NotchWindow
         snip.Text = passError ?? "“" + System.Text.RegularExpressions.Regex.Replace(passage.Trim(), @"\s+", " ") + "”";
         snip.Foreground = new SolidColorBrush(passError != null ? Coral : Dim);
         F<ScrollViewer>("LangScroll").Visibility = passLang ? Visibility.Visible : Visibility.Collapsed;
-        F<StackPanel>("PassJobs").Visibility = done || passLang ? Visibility.Collapsed : Visibility.Visible;
-        F<ScrollViewer>("PassScroll").Visibility = F<StackPanel>("PassEnd").Visibility = done ? Visibility.Visible : Visibility.Collapsed;
+        F<ScrollViewer>("PassScroll").Visibility = done ? Visibility.Visible : Visibility.Collapsed;
         if (done) { var t = F<TextBlock>("PassText"); t.Text = passResult.Trim(); t.FlowDirection = System.Text.RegularExpressions.Regex.IsMatch(t.Text, @"^\P{L}*[\u0590-\u08FF]") ? FlowDirection.RightToLeft : FlowDirection.LeftToRight; }
         for (int i = 0; i < passJobs.Count; i++) Lit(passJobs[i], i == passAt, wait && i != passAt);
         passPut.Visibility = passOnlyCopy ? Visibility.Collapsed : Visibility.Visible;
         bool copy = passCopy || passOnlyCopy;
-        passPut.Width = Half; passTake.Width = passOnlyCopy ? RowW : Half;
+        passPut.Width = Half; passTake.Width = Half;
         // Il primo pulsante e' quello che fa Invio
         var end = F<StackPanel>("PassEnd"); var first = copy ? passTake : passPut;
         if (end.Children[0] != first) { end.Children.Remove(first); end.Children.Insert(0, first); }
@@ -90,10 +91,18 @@ partial class NotchWindow
         Lit(passPut, !copy, wait); Lit(passTake, copy, wait);
         F<ScrollViewer>("PassScroll").Opacity = wait ? .45 : 1;
     }
+    readonly Dictionary<Button, bool> lit = new Dictionary<Button, bool>();
     void Lit(Button b, bool on, bool dim)
     {
-        b.Background = on ? new SolidColorBrush(LagoonDeep) : (Brush)host.FindResource("Card");
-        ((TextBlock)b.Content).Foreground = new SolidColorBrush(on ? Lagoon : Colors.White); b.Opacity = dim ? .4 : 1;
+        b.Opacity = dim ? .4 : 1; bool was, known = lit.TryGetValue(b, out was); if (known && was == on) return;
+        lit[b] = on; if (glassOn) Wake(); var text = (TextBlock)b.Content; // il colore sfuma da un pulsante all'altro
+        b.Background = Blend(b.Background, on ? Color.FromArgb(0xB8, LagoonDeep.R, LagoonDeep.G, LagoonDeep.B) : ((SolidColorBrush)host.FindResource("Card")).Color, known);
+        text.Foreground = Blend(text.Foreground, on ? Lagoon : Colors.White, known);
+    }
+    static Brush Blend(Brush from, Color to, bool soft)
+    {
+        var f = from as SolidColorBrush; var b = new SolidColorBrush(to); if (!soft || f == null) return b;
+        b.BeginAnimation(SolidColorBrush.ColorProperty, new System.Windows.Media.Animation.ColorAnimation(f.Color, to, TimeSpan.FromMilliseconds(170)) { EasingFunction = new System.Windows.Media.Animation.QuadraticEase() }); return b;
     }
 
     // ---------- Lingue ----------
@@ -160,11 +169,13 @@ partial class NotchWindow
 
     async void EditKeyPressed()
     {
+        if (TourKey("testo")) return;
         if (chatting && passage != null) { StopChat(true); return; }
         if (chatting || searching || capturing || countdown > 0 || grabbing) return;
         var from = Native.GetForegroundWindow(); if (from == IntPtr.Zero || from == hwnd) return;
+        if (beside != null) EndBeside(false); passSpot = Rect.Empty; if (BesideOn) SeekSpot(from);
         string app, id; Front.Describe(from, out app, out id);
-        bool hintSaid = false, terminal = Terminals.Contains(app ?? ""); string why = null, text = null;
+        bool hintSaid = false, terminal = Terminals.Contains(app ?? "") && part != "26"; string why = null, text = null;
         grabbing = true; HintSoon();
         try
         {
@@ -264,6 +275,7 @@ partial class NotchWindow
     async void RunEdit(Job job)
     {
         if (passage == null || passing != null || service == null) return;
+        if (passResult == null && BesideOn && GlassAllowed()) { StartBeside(job); return; }
         var me = passing = new CancellationTokenSource(); passDoing = job.Doing; passError = null;
         passLang = false; F<TextBox>("ChatBox").Text = ""; RefreshAi(); Retarget(); Patience(me);
         var s = service; var m = model; var source = passResult ?? passage; string result = null, error = null;
@@ -299,9 +311,12 @@ partial class NotchWindow
     void TakePassage()
     {
         if (passResult == null || passing != null) return;
-        var t = passResult; bool ok = testDir != null && part != "14" || PutClip(new Clip { Text = t });
+        var t = passResult; StopChat(true); CopyOut(t);
+    }
+    void CopyOut(string t)
+    {
+        bool ok = testDir != null && part != "14" || PutClip(new Clip { Text = t });
         if (ok && testDir == null) { ownCopy = 0; ClipboardChanged(); } // questo si', si ritrova negli appunti
-        StopChat(true);
         if (ok) Notice(null, "Copiato", "PenIcon"); else Fail("Appunti occupati, riprova");
     }
 
@@ -313,8 +328,11 @@ partial class NotchWindow
         var text = passResult; var from = passFrom;
         await KeysUp(); // un Invio ancora premuto finirebbe nell'altra app, al posto della selezione
         if (passage == null) return;
-        StopChat(true);
-        if (testDir != null && part != "14") { Notice(null, "Sostituito", "PenIcon"); return; }
+        StopChat(true); await PasteInto(text, from);
+    }
+    async Task PasteInto(string text, IntPtr from)
+    {
+        if (testDir != null && part != "14" && part != "26") { Notice(null, "Sostituito", "PenIcon"); return; }
         grabbing = true;
         try
         {

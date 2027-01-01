@@ -1,4 +1,4 @@
-// La ricerca dentro la notch: si scrive e i file compaiono a ogni lettera.
+﻿// La ricerca dentro la notch: si scrive e i file compaiono a ogni lettera.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -13,7 +13,7 @@ using Point = System.Windows.Point;
 
 partial class NotchWindow
 {
-    public const string Version = "0.4.0";
+    public const string Version = "0.5.0";
     const int MaxHits = 6; const double RowH = 46, BarH = 62;
     readonly FileIndex index = new FileIndex();
     readonly Shortcut searchKey = new Shortcut(4, new[] { "Alt+Spazio", "Ctrl+Spazio", "Ctrl+Alt+Spazio" }, new[] { 0x4001, 0x4002, 0x4003 }, new[] { 0x20, 0x20, 0x20 });
@@ -53,6 +53,7 @@ partial class NotchWindow
 
     void StartSearch()
     {
+        if (TourKey("cerca")) return;
         if (capturing || countdown > 0) return;
         if (searching) { StopSearch(true); return; }
         if (chatting) StopChat(false);
@@ -60,7 +61,7 @@ partial class NotchWindow
         if (testDir == null) index.Refresh(20); // cio' che hai appena creato si trova comunque: l'indice si rifa' mentre scrivi
         hits = new List<Hit>(); answered = ""; foreach (var r in rows) r.Hide(); ShowHits();
         F<TextBox>("SearchBox").Text = "";
-        host.Height = 420; F<Grid>("Chat").Visibility = Visibility.Collapsed;
+        host.Height = TallH; F<Grid>("Chat").Visibility = Visibility.Collapsed;
         var g = F<Grid>("Search"); g.Visibility = Visibility.Visible; g.IsHitTestVisible = true; Fade(g, 1, 180, 10);
         if (open) Retarget(); else SetOpen(true);
         var o = F<Grid>("Open"); o.IsHitTestVisible = false; Fade(o, 0, 80, 0);
@@ -157,8 +158,8 @@ class HitRow
     public readonly Border Reveal;
     readonly Border back = new Border { CornerRadius = new CornerRadius(14), Background = new SolidColorBrush(Color.FromRgb(0x0D, 0x2F, 0x28)), Opacity = 0 };
     readonly Image icon = new Image { Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(10, 0, 0, 0) };
-    readonly TextBlock name = new TextBlock { FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis }, where = new TextBlock { FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93)) };
-    readonly TextBlock when = new TextBlock { FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0), Foreground = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93)) };
+    readonly TextBlock name = new TextBlock { FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis }, where = new TextBlock { FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = new SolidColorBrush(Color.FromRgb(0xA3, 0xA3, 0xAA)) };
+    readonly TextBlock when = new TextBlock { FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0), Foreground = new SolidColorBrush(Color.FromRgb(0xA3, 0xA3, 0xAA)) };
     static readonly Dictionary<string, ImageSource> icons = new Dictionary<string, ImageSource>();
     static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     string path; bool app;

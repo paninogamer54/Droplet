@@ -1,4 +1,4 @@
-// "Seleziona prima un testo": la frase si seleziona da sola, cosi' fa vedere il gesto invece di spiegarlo.
+﻿// "Seleziona prima un testo": la frase si seleziona da sola, cosi' fa vedere il gesto invece di spiegarlo.
 // Il cursore compare quasi subito: si capisce che Ctrl due volte e' stato sentito.
 using System;
 using System.Threading.Tasks;
@@ -44,7 +44,7 @@ partial class NotchWindow
     void EndHint()
     {
         hintRun++; if (!hinting) return;
-        hinting = false; F<Rectangle>("CHintCaret").BeginAnimation(OpacityProperty, null); RefreshCompact();
+        hinting = false; F<Rectangle>("CHintCaret").BeginAnimation(OpacityProperty, null); HintWords(); RefreshCompact();
     }
 
     async Task TestHint()

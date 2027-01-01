@@ -8,6 +8,18 @@ Il numero cresce solo quando chi usa Droplet se ne accorge:
 
 I piccoli ritocchi escono con la versione successiva.
 
+## 0.5.0 (1 gennaio 2027)
+
+- **Vetro:** quando la notch si allunga, in basso il nero diventa vetro e lascia vedere quello che c'è dietro. I pulsanti si staccano come gocce.
+- **Ritaglio a galla:** un pezzo di schermo resta sopra ogni finestra finché ti serve.
+- **Risposta accanto al testo:** correzioni e traduzioni scendono vicino alla frase selezionata.
+- **La goccia che ti guida:** chiedi dove cliccare e ti porta al pulsante, un passo alla volta. È la funzione più nuova e può sbagliare.
+- **File pronto:** quando devi allegare un file, gli ultimi tre sono già lì.
+- **Installer:** `Droplet.msi` si installa con un doppio clic, senza permessi di amministratore.
+- **Primo avvio:** un breve giro mostra come si usa Droplet.
+- **Chiave di Gemini:** un pulsante apre la pagina per crearla; quando la copi, Droplet la prende da solo.
+- **Corretto:** chiedendo uno screenshot e un consiglio, la chat si chiudeva e la risposta andava persa.
+
 ## 0.4.0 (31 dicembre 2026)
 
 - **La chat agisce:** trova un file da come lo descrivi, anche leggendo cosa c'è dentro. Rinomina, unisce in PDF, crea tabelle Excel, sposta e copia, apre app, cartelle e siti. Prima di rinominare chiede conferma, e rinomine e spostamenti si annullano.

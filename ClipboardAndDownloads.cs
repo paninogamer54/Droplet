@@ -1,4 +1,4 @@
-// Appunti, testo dallo schermo, download e scelta dell'uscita audio.
+﻿// Appunti, testo dallo schermo, download e scelta dell'uscita audio.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -216,7 +216,7 @@ partial class NotchWindow
 
     async void ClipboardChanged()
     {
-        if (grabbing || !prefs.On("sezione.Clip") || GetClipboardSequenceNumber() == ownCopy) return;
+        if (grabbing || !prefs.On("sezione.Clip") && !KeyWaiting || GetClipboardSequenceNumber() == ownCopy) return;
         int turn = ++clipReads;
         for (int i = 0; i < 6; i++)
         {
@@ -242,7 +242,8 @@ partial class NotchWindow
 
     async Task Remember(IDataObject d)
     {
-        if (Private(d)) return;
+        if (KeyWaiting && d.GetDataPresent(DataFormats.UnicodeText)) { var k = d.GetData(DataFormats.UnicodeText) as string; if (k != null && Service.LooksLikeKey(k) && Service.OfKey(k) != null) { KeyArrived(k); return; } }
+        if (Private(d) || !prefs.On("sezione.Clip")) return;
         var c = new Clip();
         if (d.GetDataPresent(DataFormats.FileDrop))
         {
@@ -300,12 +301,12 @@ partial class NotchWindow
     UIElement ClearCard()
     {
         var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var icon = new System.Windows.Shapes.Path { Data = (Geometry)host.FindResource("BinIcon"), Width = 16, Height = 16, Fill = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93)), HorizontalAlignment = HorizontalAlignment.Center };
+        var icon = new System.Windows.Shapes.Path { Data = (Geometry)host.FindResource("BinIcon"), Width = 16, Height = 16, Fill = new SolidColorBrush(Color.FromRgb(0xA3, 0xA3, 0xAA)), HorizontalAlignment = HorizontalAlignment.Center };
         var word = new TextBlock { Text = "Svuota", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = icon.Fill, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
         sp.Children.Add(icon); sp.Children.Add(word);
         var b = new Border { Child = sp, Width = 64, Height = 108, CornerRadius = new CornerRadius(16), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Dimentica tutti gli appunti qui elencati" };
         b.MouseEnter += delegate { icon.Fill = word.Foreground = new SolidColorBrush(Coral); b.Background = (Brush)host.FindResource("Card"); };
-        b.MouseLeave += delegate { icon.Fill = word.Foreground = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93)); b.Background = Brushes.Transparent; };
+        b.MouseLeave += delegate { icon.Fill = word.Foreground = new SolidColorBrush(Color.FromRgb(0xA3, 0xA3, 0xAA)); b.Background = Brushes.Transparent; };
         b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; clips.Clear(); RefreshClips(); };
         return b;
     }
@@ -333,17 +334,20 @@ partial class NotchWindow
             card.Child = sp;
             tip = string.Join("\n", c.Files);
         }
-        card.ToolTip = tip + (prefs["appunti.clic"] == "copia" ? "\n\nClic: copia" : "\n\nClic: incolla dove stavi scrivendo") + "   Clic centrale: togli";
+        card.ToolTip = tip + (prefs["appunti.clic"] == "copia" ? "\n\nClic: copia" : "\n\nClic: incolla dove stavi scrivendo") + "" + (c.Png != null ? "   Trascina: tienila a galla" : "") + "   Clic centrale: togli";
         // Contorno sopra al contenuto, solo al passaggio del mouse
         var edge = new Border { CornerRadius = new CornerRadius(16), BorderBrush = new SolidColorBrush(Lagoon), BorderThickness = new Thickness(1.6), Opacity = 0, Margin = new Thickness(0, 0, 8, 0), IsHitTestVisible = false };
         var g = new Grid(); g.Children.Add(card); g.Children.Add(edge);
+        Point down = new Point(); bool armed = false; // un'immagine si puo' anche tirare fuori: resta a galla
+        card.MouseMove += delegate { if (!armed || (Where() - down).Length < 7) return; armed = false; StepAside(1.2); Float(BitmapFrame.Create(new MemoryStream(c.Png), BitmapCreateOptions.None, BitmapCacheOption.OnLoad), Where()); };
+        card.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { if (!armed) return; armed = false; e.Handled = true; UseClip(c); };
         card.MouseEnter += delegate { Fade(edge, 1, 90, 0); };
-        card.MouseLeave += delegate { Fade(edge, 0, 160, 0); };
+        card.MouseLeave += delegate { armed = false; Fade(edge, 0, 160, 0); };
         card.MouseDown += delegate(object s, MouseButtonEventArgs e)
         {
             e.Handled = true;
             if (e.ChangedButton == MouseButton.Middle) { clips.Remove(c); RefreshClips(); }
-            else if (e.ChangedButton == MouseButton.Left) UseClip(c);
+            else if (e.ChangedButton == MouseButton.Left) { if (c.Png != null) { armed = true; down = Where(); } else UseClip(c); }
         };
         return g;
     }

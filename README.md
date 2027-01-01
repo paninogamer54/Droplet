@@ -4,14 +4,36 @@
 
 Una notch per Windows 11, nera e animata, in alto al centro dello schermo.
 
-Versione attuale: **0.4.0**. Cosa cambia in ogni versione: [NOVITA.md](NOVITA.md).
+Versione attuale: **0.5.0**. Cosa cambia in ogni versione: [CHANGELOG.md](CHANGELOG.md).
+
+![La notch aperta sulla musica](docs/music.png)
 
 ## Installazione
 
-1. Scarica `Droplet.exe` dalla [pagina delle versioni](https://github.com/paninogamer54/Droplet/releases/latest). Basta quello: gli altri file servono solo a chi vuole modificare Droplet.
-2. Mettilo in una cartella tutta sua, per esempio `Documenti\Droplet`, e aprilo. Accanto si crea da solo i suoi file: `impostazioni.txt`, `ripiano.txt` e, se usi l'AI con una chiave, `ai.dat`.
+1. Scarica **`Droplet.msi`** dalla [pagina delle versioni](https://github.com/paninogamer54/Droplet/releases/latest) e aprilo. Si installa solo per il tuo account, senza permessi di amministratore, e si apre da solo.
+2. Al primo avvio un breve giro ti mostra come si usa.
 
-Droplet non è firmato: al primo avvio Windows può mostrare un avviso. Per aggiornarlo, chiudilo e sostituisci `Droplet.exe`: impostazioni e chiavi restano. Per toglierlo, spegni l'avvio con Windows dalle impostazioni, chiudilo e cancella la cartella.
+Droplet non è firmato: Windows può mostrare un avviso. Premi **Ulteriori informazioni** e poi **Esegui comunque**. Per aggiornarlo apri il nuovo `Droplet.msi`: impostazioni e chiavi restano. Per toglierlo usa **App installate** in Windows: vengono cancellate anche impostazioni e chiavi.
+
+Preferisci non installare nulla? Scarica `Droplet.exe` e mettilo in una cartella tutta sua. Accanto si crea i suoi file: `impostazioni.txt`, `ripiano.txt` e, se usi l'AI con una chiave, `ai.dat`.
+
+## Le gocce
+
+Dalla notch si staccano gocce di vetro che vanno dove stai lavorando.
+
+**Ritaglio a galla.** Ritagli un pezzo di schermo e lo trascini giù dalla pillola: resta sopra ogni finestra. Con la rotellina cambi misura, lanciandolo in alto sparisce.
+
+![Un codice ritagliato resta sopra le finestre](docs/snippet.png)
+
+**Risposta accanto al testo.** Selezioni una frase, premi Ctrl due volte e scegli cosa farne: il risultato scende lì vicino. Se scrivi, lo cambia ancora.
+
+![La correzione compare sotto la frase selezionata](docs/inline-answer.png)
+
+**La goccia che ti guida.** Chiedi in chat "dove clicco per…" e va fino al pulsante, un passo alla volta. Il clic lo fai sempre tu, ed Esc la ferma. Può sbagliare pulsante: controlla prima di premere.
+
+![La goccia indica il pulsante Impostazioni](docs/guide.png)
+
+**File pronto.** Quando un programma apre la finestra "Apri" di Windows, la goccia ci porta accanto gli ultimi tre file adatti. Si spegne dalle impostazioni.
 
 ## Funzioni
 
@@ -32,6 +54,8 @@ Droplet non è firmato: al primo avvio Windows può mostrare un avviso. Per aggi
 - **Impostazioni:** avvio con Windows, modo di apertura, comportamento sulle finestre grandi, scorciatoie, avvisi e sezioni visibili, in sei gruppi. Si trovano anche scrivendo in Cerca.
 - **Goccia:** con tre attività insieme la meno importante si stacca a destra come una goccia, poi si riattacca. Una quarta va a sinistra.
 - **Non disturba:** sparisce a schermo intero e, se è vuota, si assottiglia sulle finestre massimizzate.
+
+![Una risposta nella chat](docs/chat.png)
 
 ## Uso
 
@@ -58,6 +82,7 @@ Nel ripiano: doppio clic apre un file, clic centrale lo toglie.
 
 - Domande e testi vanno solo al servizio che hai scelto, e solo quando premi Invio o un'azione. Con un modello sul PC domande e testi non escono.
 - Quando chiedi di lavorare su dei file, il loro nome e il contenuto che serve vanno allo stesso servizio. Con un modello sul PC restano sul PC.
+- Mentre ti guida, a ogni passo Droplet manda al servizio scelto una foto dello schermo principale e l'elenco dei pulsanti che si vedono. Se riconosce un campo password si ferma e non manda nulla finché non sei entrato. Altri dati riservati non li riconosce: chiudili prima.
 - Il meteo e gli orari chiedono i dati a Open-Meteo, che riceve il nome della città. I cambi arrivano da Frankfurter (Banca Centrale Europea), che riceve solo le due valute.
 - Le chiavi sono cifrate da Windows in `ai.dat`, leggibili solo dal tuo account su questo PC. L'uso si paga al servizio, con i suoi prezzi.
 - Se non si capisce di chi è una chiave, Droplet te lo chiede: non la prova mai su più servizi.
@@ -80,7 +105,7 @@ mkdir prova
 .\Droplet.exe --test "$PWD\prova"
 ```
 
-In poco più di 30 secondi la cartella contiene `esito.txt` e un'immagine per ogni stato. Così si provano le sezioni di base. Con un numero in fondo si provano le altre: 5 e 6 la cattura, 7 appunti, testo e download, 8 musica e aperture, 9 la ricerca, 10 la chat, 11 gli agenti, 12 il selettore del modello, 13 e 15 l'AI sul testo, 14 la sostituzione in una finestra vera, 16 l'avviso, 17 ritagli, JPG e contagocce, 18 le azioni della chat, 20 il meteo, 21 le schede, 22 la luce della musica. La 19 usa un modello vero in LM Studio, scritto in `DROPLET_VERO`. Le prove 10, 13, 14, 15, 17 e 18 vogliono dei servizi AI finti, all'indirizzo scritto in `DROPLET_FINTI`: senza, la 10 è ridotta e le altre si saltano.
+In poco più di 30 secondi la cartella contiene `esito.txt` e un'immagine per ogni stato. Così si provano le sezioni di base. Con un numero in fondo si provano le altre: 5 e 6 la cattura, 7 appunti, testo e download, 8 musica e aperture, 9 la ricerca, 10 la chat, 11 gli agenti, 12 il selettore del modello, 13 e 15 l'AI sul testo, 14 la sostituzione in una finestra vera, 16 l'avviso, 17 ritagli, JPG e contagocce, 18 le azioni della chat, 20 il meteo, 21 le schede, 22 la luce della musica, 23 il vetro, 24 le domande sullo schermo, 25 e 26 le gocce. Le prove 23 e 25 vogliono un'immagine di sfondo, scritta in `DROPLET_SFONDO`. La 19 usa un modello vero in LM Studio, scritto in `DROPLET_VERO`. Le prove 10, 13, 14, 15, 17, 18, 24, 25 e 26 vogliono dei servizi AI finti, all'indirizzo scritto in `DROPLET_FINTI`: senza, la 10 è ridotta e le altre si saltano.
 
 ## File
 
@@ -88,21 +113,27 @@ In poco più di 30 secondi la cartella contiene `esito.txt` e un'immagine per og
 |---|---|
 | `Droplet.xaml` | Aspetto: layout, icone, pulsanti |
 | `Droplet.cs` | Comportamento: animazioni, musica, ripiano, timer |
-| `Sezione.cs`, `Cattura.cs` | Sezione Cattura; copia dello schermo e registrazione video |
-| `Extra.cs`, `Avanzamento.cs` | Appunti, testo dallo schermo, download, app che sta suonando |
-| `Cerca.cs`, `Indice.cs` | Barra di ricerca e indice dei file |
-| `Ai.cs`, `Chat.cs`, `Scelta.cs` | Servizi AI e chiavi, chat, scelta del modello |
-| `Attrezzi.cs`, `Aprire.cs`, `Cartelle.cs`, `Mani.cs` | Cosa può fare la chat: file, app, siti, cartelle, conferme e annulla |
-| `Lettore.cs`, `Carte.cs`, `Jpg.cs` | Lettura dei documenti; PDF e tabelle Excel; foto in JPG |
-| `Disegna.cs`, `Schede.cs`, `Codice.cs`, `Meteo.cs` | Schede della chat, codici QR e meteo |
-| `Vista.cs`, `Colore.cs` | Domande su un ritaglio dello schermo; contagocce |
-| `Luce.cs`, `Onda.cs`, `Morbido.cs`, `Invito.cs` | Luce e onda della musica, transizioni, avviso |
-| `Testi.cs`, `Doppio.cs` | AI sul testo selezionato; Ctrl premuto due volte |
-| `Agenti.cs` | Stato di Claude Code e Codex |
-| `Impostazioni.cs` | Impostazioni e griglia delle sezioni |
-| `Prove*.cs` | Controlli automatici |
-| `build.ps1` | Compilazione |
-| `icona.ps1` | Ricrea `Droplet.ico` e `logo.png` dal logo in `Droplet.xaml` |
+| `CapturePage.cs`, `ScreenCapture.cs` | Sezione Cattura; copia dello schermo e registrazione video |
+| `ClipboardAndDownloads.cs`, `DownloadProgress.cs` | Appunti, testo dallo schermo, download, app che sta suonando |
+| `Search.cs`, `FileIndex.cs` | Barra di ricerca e indice dei file |
+| `AiClient.cs`, `ChatPanel.cs`, `ModelPicker.cs` | Servizi AI e chiavi, chat, scelta del modello |
+| `ChatTools.cs`, `LaunchActions.cs`, `FolderActions.cs`, `ActionResults.cs` | Cosa può fare la chat: file, app, siti, cartelle, conferme e annulla |
+| `DocumentReader.cs`, `DocumentWriter.cs`, `ImageConverter.cs` | Lettura dei documenti; PDF e tabelle Excel; foto in JPG |
+| `CardTools.cs`, `AnswerCards.cs`, `QrCode.cs`, `Weather.cs` | Schede della chat, codici QR e meteo |
+| `ScreenQuestions.cs`, `ColorPicker.cs` | Domande su un ritaglio dello schermo; contagocce |
+| `MusicGlow.cs`, `MusicWave.cs`, `Transitions.cs`, `SelectionHint.cs` | Luce e onda della musica, transizioni, avviso |
+| `TextEditing.cs`, `DoubleCtrlHotkey.cs` | AI sul testo selezionato; Ctrl premuto due volte |
+| `AgentMonitor.cs` | Stato di Claude Code e Codex |
+| `Settings.cs` | Impostazioni e griglia delle sezioni |
+| `GlassEffect.cs`, `GlassEffect.hlsl` | Vetro: lettura dello sfondo ed effetto per la scheda video |
+| `GlassDrop.cs` | La goccia che si stacca: movimento, trascinamento, tocco |
+| `FloatingSnippet.cs`, `InlineAnswer.cs`, `FileSuggestions.cs`, `ScreenGuide.cs` | Ritaglio a galla, risposta accanto al testo, file pronto, guida |
+| `ScreenReader.cs` | Cosa c'è sullo schermo e dove |
+| `Onboarding.cs`, `InstallerCommands.cs` | Giro del primo avvio; ordini dell'installer |
+| `*Tests.cs`, `TestApp.ps1` | Controlli automatici |
+| `build.ps1`, `compile-shader.py` | Compilazione del programma e del vetro |
+| `installer.ps1` | Crea `Droplet.msi` da `Droplet.exe` |
+| `make-icon.ps1` | Ricrea `Droplet.ico` e `logo.png` dal logo in `Droplet.xaml` |
 
 ## Colori
 
@@ -122,6 +153,7 @@ In `Droplet.xaml` crea il pulsante `TabNome` e la griglia `PageNome`, poi aggiun
 - Funziona solo sul monitor principale.
 - La percentuale dei download si conosce con Chrome e gli altri browser della stessa famiglia; con le altre app si vede quanto è arrivato.
 - La barra Cerca guarda i nomi, non il testo dentro i documenti (quello lo cerca la chat), e salta i file interni di Windows e dei programmi.
+- Non tutti i programmi dicono dove si trova il testo selezionato: in quel caso la risposta scende vicino al mouse.
 - L'AI sul testo non funziona nelle app aperte come amministratore.
 - I giochi a schermo intero esclusivo possono risultare neri nelle catture.
 - L'avvio con Windows è spento: si attiva dalle impostazioni.

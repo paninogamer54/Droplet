@@ -1,4 +1,4 @@
-// Le schede che la chat disegna al posto di un muro di testo. Quando usarle lo decide Disegna.cs
+// Le schede che la chat disegna al posto di un muro di testo. Quando usarle lo decide CardTools.cs
 using System;
 using System.Collections.Generic;
 using System.Windows;
@@ -14,7 +14,7 @@ using Path = System.Windows.Shapes.Path;
 partial class NotchWindow
 {
     static Brush Hex(string h) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(h)); b.Freeze(); return b; }
-    static readonly Brush Lit_ = Hex("#4DE8C2"), Grey_ = Hex("#9A9AA2"), Line_ = Hex("#2C2C2E"), Up_ = Hex("#2C2C2E");
+    static readonly Brush Lit_ = Hex("#4DE8C2"), Grey_ = Hex("#A3A3AA"), Line_ = Hex("#12FFFFFF"), Up_ = Hex("#12FFFFFF");
 
     Border Sheet(UIElement c, Thickness pad) { return new Border { Child = c, Padding = pad, CornerRadius = new CornerRadius(16), Background = (Brush)host.FindResource("Card"), Margin = new Thickness(0, 2, 0, 8) }; }
     TextBlock Big(string s, double size) { return new TextBlock { Text = s, FontFamily = (FontFamily)host.FindResource("Display"), FontSize = size, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }; }

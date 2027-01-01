@@ -10,7 +10,7 @@ using Path = System.Windows.Shapes.Path;
 
 partial class NotchWindow
 {
-    static readonly Color Dim = Color.FromRgb(0x8E, 0x8E, 0x93);
+    static readonly Color Dim = Color.FromRgb(0xA3, 0xA3, 0xAA);
 
     // Un nome che si legge, e le parole con cui la gente potrebbe cercarla
     static string PageName(string p)
@@ -103,7 +103,7 @@ partial class NotchWindow
     static readonly string[] GroupIcons = { "WindowIcon", "BellIcon", "CameraIcon", "FolderIcon", "SearchIcon", "GridIcon" };
     readonly List<Action> settingTiles = new List<Action>();
     readonly List<Setting> settings = new List<Setting>();
-    readonly Grid[] groups = new Grid[6];
+    readonly Grid[] groups = new Grid[6]; readonly ScrollViewer[] views = new ScrollViewer[6];
     IntPtr hwnd;
     int settingsGroup = -1; // -1: l'elenco dei gruppi
 
@@ -114,7 +114,9 @@ partial class NotchWindow
         {
             int g = i;
             index.Children.Add(GroupCard(g));
-            groups[g] = new Grid { Visibility = Visibility.Collapsed }; F<Grid>("GroupPages").Children.Add(groups[g]);
+            groups[g] = new Grid(); var v = views[g] = new ScrollViewer { Content = groups[g], Visibility = Visibility.Collapsed, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false }; F<Grid>("GroupPages").Children.Add(v);
+            v.PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e) { if (v.ScrollableHeight <= 1 || (e.Delta < 0 ? v.VerticalOffset >= v.ScrollableHeight - 1 : v.VerticalOffset <= 1)) return; e.Handled = true; lastStep = DateTime.Now; v.ScrollToVerticalOffset(v.VerticalOffset - e.Delta * .6); };
+            v.ScrollChanged += delegate { bool more = v.ScrollableHeight - v.VerticalOffset > 2; if (more != (v.OpacityMask != null)) v.OpacityMask = more ? below : null; };
         }
         F<Button>("SettingsBack").Click += delegate { ShowSettings(-1); };
 
@@ -145,6 +147,8 @@ partial class NotchWindow
         Tile(4, 1, "ChatIcon", "Tasti per la chat", delegate { return chatKey.Name != null; }, delegate { return chatKey.Label(prefs["scorciatoia.ai"]); }, delegate { prefs["scorciatoia.ai"] = chatKey.Next(); });
         Tile(4, 2, "PenIcon", "AI sul testo", delegate { return prefs["scorciatoia.testi"] != "no"; }, delegate { return EditKeyLabel; }, NextEditKey);
         Tile(4, 3, "KeyIcon", "Chiave per l'AI", delegate { return true; }, delegate { return "Aggiungine una"; }, delegate { if (testDir == null) { StartChat(); EnterKey(true); } });
+        Tile(3, 4, "SparkIcon", "File pronto", delegate { return ReadyOn; }, delegate { return ReadyOn ? "Quando devi allegare" : "Spento"; }, delegate { Flip("file.pronto"); });
+        Tile(4, 4, "PenIcon", "Testo corretto", delegate { return true; }, delegate { return prefs.On("testi.accanto") ? "Accanto al testo" : "Nella notch"; }, delegate { Flip("testi.accanto"); });
         SectionsTile();
         ShowSettings(-1);
     }
@@ -164,7 +168,7 @@ partial class NotchWindow
         bool deeper = g > settingsGroup; settingsGroup = g;
         F<System.Windows.Controls.Primitives.UniformGrid>("Groups").Visibility = g < 0 ? Visibility.Visible : Visibility.Collapsed;
         F<Grid>("GroupView").Visibility = g < 0 ? Visibility.Collapsed : Visibility.Visible;
-        for (int i = 0; i < 6; i++) groups[i].Visibility = i == g ? Visibility.Visible : Visibility.Collapsed;
+        for (int i = 0; i < 6; i++) views[i].Visibility = i == g ? Visibility.Visible : Visibility.Collapsed;
         if (g >= 0) F<Button>("SettingsBack").ToolTip = "Torna ai gruppi";
         FrameworkElement now = g < 0 ? (FrameworkElement)F<System.Windows.Controls.Primitives.UniformGrid>("Groups") : F<Grid>("GroupView");
         var t = new TranslateTransform(); now.RenderTransform = t; now.Opacity = 0; Fade(now, 1, 170, 0);
@@ -194,7 +198,7 @@ partial class NotchWindow
         words.Children.Add(value);
         var g = new Grid();
         g.Children.Add(icon); g.Children.Add(words);
-        var b = new Button { Style = (Style)host.FindResource("Soft"), Width = 171, Height = 50, Content = g, Background = (Brush)host.FindResource("Card"), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, HorizontalAlignment = slot % 2 == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right, VerticalAlignment = slot < 2 ? VerticalAlignment.Top : VerticalAlignment.Bottom };
+        var b = new Button { Style = (Style)host.FindResource("Soft"), Width = 171, Height = 50, Content = g, Background = (Brush)host.FindResource("Card"), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, HorizontalAlignment = slot % 2 == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, slot / 2 * 58, 0, 0) };
         b.Click += delegate { click(); RefreshSettings(); };
         groups[group].Children.Add(b);
         settings.Add(new Setting { Name = name, Shape = shape, Group = group, Tile = b });

@@ -79,7 +79,7 @@ partial class NotchWindow
     {
         captureMode = m;
         prefs["cattura"] = m.ToString();
-        for (int i = 0; i < 3; i++) F<Path>("ModeIcon" + i).Fill = new SolidColorBrush(i == m ? Lagoon : Color.FromRgb(0x8E, 0x8E, 0x93));
+        for (int i = 0; i < 3; i++) F<Path>("ModeIcon" + i).Fill = new SolidColorBrush(i == m ? Lagoon : Color.FromRgb(0xA3, 0xA3, 0xAA));
         modeThumb.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(m * 56.6, TimeSpan.FromMilliseconds(380)) { EasingFunction = new BackEase { Amplitude = .35, EasingMode = EasingMode.EaseOut } });
         AimMini(true);
     }
@@ -128,10 +128,11 @@ partial class NotchWindow
     }
 
     // La notch non deve finire nelle foto e nei video: Windows la toglie dalle catture finche' serve
-    bool hidden;
+    bool hidden, stageAway, part_; // part_: nelle prove le gocce si devono poter fotografare
     void HideFromCapture()
     {
         bool want = capturing || Recording || flight != null || (open && page == "Capture");
+        bool away = capturing || Recording || guiding; if (stageHwnd != IntPtr.Zero && part != "26" && !part_ && away != stageAway) { stageAway = away; Grab.SetWindowDisplayAffinity(stageHwnd, away ? 0x11u : 0u); }
         if (want == hidden || hwnd == IntPtr.Zero) return;
         hidden = want;
         Grab.SetWindowDisplayAffinity(hwnd, want ? 0x11u : 0u);
@@ -190,7 +191,8 @@ partial class NotchWindow
             if (r == null) { StepAside(.6); return; }
             var img = await Take(r.Value);
             StepAside(2.4);
-            Drink(img, r.Value);
+            bool hint = mode == 2 && Tips < 3; if (hint) Tips++;
+            Drink(img, r.Value, hint ? "Tiralo giù per tenerlo" : null); Fresh(img);
             if (testDir == null) CopyImage(img);
             if (!prefs.On("foto.salva")) return;
             var path = NewFile("Screenshot", ".png");
@@ -213,6 +215,7 @@ partial class NotchWindow
     }
 
     string note, noteIcon;
+    int Tips { get { int n; return testDir != null ? 9 : int.TryParse(prefs["ritaglio.visto"], out n) ? n : 0; } set { prefs["ritaglio.visto"] = value.ToString(); } } // il suggerimento si da' solo le prime volte
     void Notice(BitmapSource img, string text, string icon)
     {
         note = text; noteIcon = icon; captureError = null;
@@ -233,7 +236,7 @@ partial class NotchWindow
     {
         double k = PxPerDip;
         var s = Grab.Screen;
-        if (flight != null) flight.Close();
+        fresh = null; if (flight != null) flight.Close();
         flight = new Flight(img, new Rect(r.X / k, r.Y / k, r.Width / k, r.Height / k), s.Width / k, s.Height / k, hwnd, testDir != null && part != "6") { Note = text, Silent = silent };
         HideFromCapture();
         Retarget();
@@ -256,6 +259,7 @@ partial class NotchWindow
                 HideFromCapture();
             }
         }
+        else belly.Target = Tuggable && hover ? 7 : 0;
         bool moving = belly.Target > 0 ? belly.Step(dt, 1500, 60) : belly.Step(dt, 1100, 62);
         return moving || flight != null;
     }
@@ -293,8 +297,8 @@ partial class NotchWindow
         }
         Verdict(F<Grid>("CCheck"), captureError == null);
         RefreshCompact();
-        await Task.Delay(Math.Max(1, (int)(until - DateTime.Now).TotalMilliseconds + 30));
-        if (!ShotOn) { captureError = null; RefreshCompact(); }
+        do await Task.Delay(Math.Max(20, (int)(shotUntil - DateTime.Now).TotalMilliseconds + 30)); while (ShotOn && until <= shotUntil && captureError == null && fresh != null);
+        if (!ShotOn) { captureError = null; fresh = null; RefreshCompact(); Wake(); }
     }
 
     // ---------- Video ----------

@@ -7,8 +7,8 @@
   <Grid.Resources>
     <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <FontFamily x:Key="Display">Segoe UI Variable Display, Segoe UI</FontFamily>
-    <SolidColorBrush x:Key="Dim" Color="#8E8E93"/>
-    <SolidColorBrush x:Key="Card" Color="#1C1C1E"/>
+    <SolidColorBrush x:Key="Dim" Color="#A3A3AA"/>
+    <SolidColorBrush x:Key="Card" Color="#1CFFFFFF"/>
 
     <!-- Colori di Droplet: ognuno ha un solo significato -->
     <SolidColorBrush x:Key="Lagoon" Color="#4DE8C2"/>      <!-- marchio, selezionato, acceso -->
@@ -135,6 +135,25 @@
       <Setter Property="Margin" Value="9,0"/>
     </Style>
     <!-- Superfici morbide (timer e controlli) -->
+    <Style x:Key="Goccia" TargetType="Button">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid x:Name="G" Background="Transparent" Cursor="Hand">
+              <Border x:Name="N" Background="Black" Visibility="Collapsed"/>
+              <Border x:Name="F" Background="{TemplateBinding Background}"/>
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="Tag" Value="nero"><Setter TargetName="N" Property="Visibility" Value="Visible"/></Trigger>
+              <Trigger Property="Tag" Value="vetro"><Setter TargetName="F" Property="Visibility" Value="Hidden"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="Soft" TargetType="Button">
       <Setter Property="Foreground" Value="White"/>
       <Setter Property="Background" Value="#24FFFFFF"/>
@@ -176,6 +195,8 @@
     <Path.Effect><DropShadowEffect BlurRadius="36" ShadowDepth="8" Direction="270" Opacity=".38" Color="Black"/></Path.Effect>
   </Path>
 
+  <Rectangle x:Name="Glass" Fill="Black" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed"/>
+
   <Grid x:Name="Notch" Background="Black" AllowDrop="True">
 
     <!-- Chiusa -->
@@ -184,7 +205,7 @@
       <Border x:Name="CArt" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Width="20" Height="20" CornerRadius="6"/>
       <Path x:Name="CDrop" Opacity="0" Data="{StaticResource Drop}" Fill="{StaticResource Lagoon}" Stretch="Uniform" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center"/>
       <Grid x:Name="CHud" Width="150" Height="5" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0">
-        <Border CornerRadius="2.5" Background="#38383A"/>
+        <Border CornerRadius="2.5" Background="#38FFFFFF"/>
         <Border x:Name="CHudFill" CornerRadius="2.5" Background="{StaticResource Lagoon}" HorizontalAlignment="Left"/>
       </Grid>
       <Path x:Name="CIcon" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0"/>
@@ -200,7 +221,7 @@
       <Grid x:Name="CCheck" Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,11,0" Visibility="Collapsed">
       </Grid>
       <Grid x:Name="CDown" Width="96" Height="5" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,50,0" Visibility="Collapsed">
-        <Border CornerRadius="2.5" Background="#38383A"/>
+        <Border CornerRadius="2.5" Background="#38FFFFFF"/>
         <Border x:Name="CDownFill" CornerRadius="2.5" Background="{StaticResource Lagoon}" HorizontalAlignment="Left"/>
       </Grid>
       <TextBlock x:Name="CSide" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="32,0,54,0" TextTrimming="CharacterEllipsis" Visibility="Collapsed" Typography.NumeralAlignment="Tabular"/>
@@ -246,7 +267,7 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition/><ColumnDefinition Width="38"/></Grid.ColumnDefinitions>
             <TextBlock x:Name="PosText" FontSize="11" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
             <Grid x:Name="Track" Grid.Column="1" Background="Transparent" Cursor="Hand">
-              <Border Height="5" CornerRadius="2.5" Background="#38383A"/>
+              <Border Height="5" CornerRadius="2.5" Background="#38FFFFFF"/>
               <Border x:Name="Fill" Height="5" CornerRadius="2.5" Background="#E5E5EA" HorizontalAlignment="Left" Width="0"/>
             </Grid>
             <TextBlock x:Name="DurText" Grid.Column="2" FontSize="11" Foreground="{StaticResource Dim}" VerticalAlignment="Center" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
@@ -270,7 +291,7 @@
           <StackPanel x:Name="Items" Orientation="Horizontal" VerticalAlignment="Center"/>
         </ScrollViewer>
         <Button x:Name="AllJpg" Style="{StaticResource Soft}" Width="28" Height="28" Background="{StaticResource LagoonDeep}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,38" Visibility="Collapsed" ToolTip="Converti tutte le foto in JPG. Gli originali restano dove sono"><TextBlock Text="JPG" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Lagoon}" HorizontalAlignment="Center"/></Button>
-        <Button x:Name="ClearShelf" Style="{StaticResource Media}" Content="&#xE711;" Width="28" Height="28" FontSize="10" Background="#2C2C2E" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="Svuota il ripiano. I file originali restano dove sono."/>
+        <Button x:Name="ClearShelf" Style="{StaticResource Media}" Content="&#xE711;" Width="28" Height="28" FontSize="10" Background="#2CFFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="Svuota il ripiano. I file originali restano dove sono."/>
       </Grid>
 
       <!-- Appunti: le ultime cose copiate, la piu' recente per prima -->
@@ -402,7 +423,7 @@
             </DockPanel>
           </Border>
           <TextBlock x:Name="VolText" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Dim}" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
-          <Border Height="12" CornerRadius="6" Background="#2C2C2E" VerticalAlignment="Bottom" Margin="0,0,0,7"/>
+          <Border Height="12" CornerRadius="6" Background="#2CFFFFFF" VerticalAlignment="Bottom" Margin="0,0,0,7"/>
           <Border x:Name="VolFill" Height="12" CornerRadius="6" Background="#F2F2F7" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,7"/>
         </Grid>
         <Button x:Name="MicButton" Style="{StaticResource Soft}" Width="187" Height="58" Background="Transparent" HorizontalAlignment="Left" VerticalAlignment="Bottom" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
@@ -510,7 +531,7 @@
             <Border x:Name="ChatChip" DockPanel.Dock="Right" Height="28" CornerRadius="14" Background="{StaticResource Card}" VerticalAlignment="Center" Margin="10,0,0,0" Padding="11,0,10,0" Cursor="Hand" ToolTip="Scegli chi risponde">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock x:Name="ChatChipText" FontSize="12" Foreground="#B0B0B6"/>
-                <Path Data="M0,0 L3.5,3.5 L7,0" Stroke="#8E8E93" StrokeThickness="1.4" Margin="7,2,0,0" VerticalAlignment="Center" RenderTransformOrigin=".5,.5"><Path.RenderTransform><RotateTransform x:Name="ChipTurn"/></Path.RenderTransform></Path>
+                <Path Data="M0,0 L3.5,3.5 L7,0" Stroke="#A3A3AA" StrokeThickness="1.4" Margin="7,2,0,0" VerticalAlignment="Center" RenderTransformOrigin=".5,.5"><Path.RenderTransform><RotateTransform x:Name="ChipTurn"/></Path.RenderTransform></Path>
               </StackPanel>
             </Border>
             <Border x:Name="ChatSee" DockPanel.Dock="Right" Width="28" Height="28" CornerRadius="14" Background="{StaticResource Card}" VerticalAlignment="Center" Margin="10,0,-4,0" Cursor="Hand" ToolTip="Fagli vedere un pezzo di schermo"><Path Data="{StaticResource AreaIcon}" Fill="#C7C7CC" Stretch="Uniform" Width="13" Height="13"/></Border>
@@ -534,32 +555,24 @@
           <ScrollViewer x:Name="ModelScroll" Grid.Column="1" VerticalScrollBarVisibility="Hidden" Focusable="False" Margin="10,0,0,0"><StackPanel x:Name="ModelList"/></ScrollViewer>
           <DockPanel Grid.Row="1" Grid.ColumnSpan="2" LastChildFill="False" VerticalAlignment="Center">
             <TextBlock x:Name="ThinkText" FontSize="12" FontWeight="SemiBold" Padding="11,5,10,5" Cursor="Hand" ToolTip="Se ragiona risponde meglio alle domande difficili, ma ci mette di più"/>
-            <TextBlock x:Name="DropKey" Text="Togli la chiave" FontSize="12" FontWeight="SemiBold" Foreground="#8E8E93" Padding="11,5,10,5" Cursor="Hand"/>
+            <TextBlock x:Name="DropKey" Text="Togli la chiave" FontSize="12" FontWeight="SemiBold" Foreground="#C7C7CC" Padding="11,5,10,5" Cursor="Hand"/>
             <TextBlock x:Name="FreshTalk" DockPanel.Dock="Right" Text="Nuova conversazione" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Lagoon}" Padding="10,5,10,5" Cursor="Hand" ToolTip="Ctrl+N"/>
           </DockPanel>
         </Grid>
         <StackPanel x:Name="Passage" VerticalAlignment="Top" Margin="8,0,8,0" Visibility="Collapsed">
           <TextBlock x:Name="PassSnip" FontSize="12.5" TextTrimming="CharacterEllipsis" Margin="6,0,6,10"/>
           <ScrollViewer x:Name="LangScroll" Height="166" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False" Visibility="Collapsed"><WrapPanel x:Name="LangList"/></ScrollViewer>
-          <StackPanel x:Name="PassJobs" Orientation="Horizontal"/>
           <ScrollViewer x:Name="PassScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" MaxHeight="236" Focusable="False"><TextBlock x:Name="PassText" FontSize="14" LineHeight="20" Foreground="#E8E8ED" TextWrapping="Wrap" Margin="6,0,6,2"/></ScrollViewer>
-          <StackPanel x:Name="PassEnd" Orientation="Horizontal" Margin="0,14,0,0"/>
         </StackPanel>
         <StackPanel x:Name="PlanBox" VerticalAlignment="Top" Margin="8,0,8,0" Visibility="Collapsed">
           <StackPanel x:Name="PlanRows" Margin="6,0,6,12"/>
-          <StackPanel x:Name="PlanEnd" Orientation="Horizontal"/>
         </StackPanel>
-        <Grid x:Name="ChatSetup" VerticalAlignment="Top" Height="62" Margin="4,0,4,0">
-          <Button x:Name="UseLocal" Style="{StaticResource Soft}" Width="218" Height="58" Background="{StaticResource Card}" HorizontalAlignment="Left" VerticalAlignment="Top" HorizontalContentAlignment="Stretch">
-            <Grid><Path Data="{StaticResource ScreenIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="15,0,0,0"/><StackPanel Margin="43,0,6,1"><TextBlock Text="Sul mio PC" FontSize="13" FontWeight="SemiBold"/><TextBlock x:Name="UseLocalText" Text="LM Studio o Ollama" FontSize="12" Foreground="#98989F"/></StackPanel></Grid>
-          </Button>
-          <Button x:Name="UseKey" Style="{StaticResource Soft}" Width="218" Height="58" Background="{StaticResource Card}" HorizontalAlignment="Right" VerticalAlignment="Top" HorizontalContentAlignment="Stretch">
-            <Grid><Path Data="{StaticResource KeyIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="15,0,0,0"/><StackPanel Margin="43,0,6,1"><TextBlock Text="Con la mia chiave" FontSize="13" FontWeight="SemiBold"/><TextBlock Text="Claude, OpenAI, Gemini…" FontSize="12" Foreground="#98989F"/></StackPanel></Grid>
-          </Button>
-        </Grid>
         </Grid>
       </StackPanel>
     </Grid>
+
+    <!-- La presentazione del primo avvio (Onboarding.cs) -->
+    <Grid x:Name="Tour" HorizontalAlignment="Center" VerticalAlignment="Top" Width="452" Height="198" Background="Transparent" Opacity="0" Visibility="Collapsed"/>
 
     <!-- La barra di ricerca: prende il posto delle sezioni e si allunga con i risultati -->
     <Grid x:Name="Search" HorizontalAlignment="Center" VerticalAlignment="Top" Width="452" Opacity="0" Visibility="Collapsed">
@@ -576,4 +589,21 @@
       </StackPanel>
     </Grid>
   </Grid>
+
+  <!-- I pulsanti di una risposta: gocce che si staccano sotto la notch -->
+  <Canvas>
+    <StackPanel x:Name="PassEnd" Orientation="Horizontal"/>
+    <StackPanel x:Name="PlanEnd" Orientation="Horizontal"/>
+    <StackPanel x:Name="PassJobs" Orientation="Horizontal"/>
+    <StackPanel x:Name="TourEnd" Orientation="Horizontal"/>
+    <StackPanel x:Name="KeyEnd" Orientation="Horizontal"/>
+        <StackPanel x:Name="ChatSetup" Orientation="Horizontal">
+          <Button x:Name="UseLocal" Style="{StaticResource Goccia}" Width="218" Height="58" Background="{StaticResource Card}" >
+            <Grid Width="218"><Path Data="{StaticResource ScreenIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="22,0,0,0"/><StackPanel VerticalAlignment="Center" Margin="50,0,6,1"><TextBlock Text="Sul mio PC" FontSize="13" FontWeight="SemiBold"/><TextBlock x:Name="UseLocalText" Text="LM Studio o Ollama" FontSize="12" Foreground="#DCDCE1"/></StackPanel></Grid>
+          </Button>
+          <Button x:Name="UseKey" Style="{StaticResource Goccia}" Width="218" Height="58" Background="{StaticResource Card}" Margin="8,0,0,0">
+            <Grid Width="218"><Path Data="{StaticResource KeyIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="22,0,0,0"/><StackPanel VerticalAlignment="Center" Margin="50,0,6,1"><TextBlock Text="Con la mia chiave" FontSize="13" FontWeight="SemiBold"/><TextBlock Text="Claude, OpenAI, Gemini…" FontSize="12" Foreground="#DCDCE1"/></StackPanel></Grid>
+          </Button>
+        </StackPanel>
+  </Canvas>
 </Grid>

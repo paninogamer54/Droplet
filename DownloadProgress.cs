@@ -1,4 +1,4 @@
-// Avanzamento dei download e riconoscimento dell'app che sta suonando.
+﻿// Avanzamento dei download e riconoscimento dell'app che sta suonando.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -220,7 +220,7 @@ partial class NotchWindow
             case "music": return "Music";
             case "down": case "files": return "Shelf";
             case "text": return "Clip";
-            case "ai": case "agent": return "Ai";
+            case "ai": case "agent": case "key": return "Ai";
         }
         return null;
     }

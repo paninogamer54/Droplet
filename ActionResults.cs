@@ -1,4 +1,4 @@
-// Come si vedono nella chat le azioni: i file trovati o creati, la conferma prima di rinominare e l'annulla.
+﻿// Come si vedono nella chat le azioni: i file trovati o creati, la conferma prima di rinominare e l'annulla.
 using System;
 using System.Collections.Generic;
 using System.Windows;
@@ -8,7 +8,7 @@ using System.Windows.Media;
 
 partial class NotchWindow
 {
-    static readonly Brush Quiet_ = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93));
+    static readonly Brush Quiet_ = new SolidColorBrush(Color.FromRgb(0xA3, 0xA3, 0xAA));
 
     // Clic: apre. Trascinando si porta dove vuoi
     UIElement FileRow(string path)
@@ -19,7 +19,7 @@ partial class NotchWindow
         s.Children.Add(new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         s.Children.Add(new TextBlock { Text = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(path)) + when, FontSize = 11.5, Foreground = Quiet_, TextTrimming = TextTrimming.CharacterEllipsis }); g.Children.Add(s);
         var card = (Brush)host.FindResource("Card"); var b = new Border { Child = g, CornerRadius = new CornerRadius(12), Background = card, Margin = new Thickness(0, 6, 0, 0), Cursor = Cursors.Hand, ToolTip = path + "\nClic: apri   Trascina: portalo dove vuoi" + (System.IO.File.Exists(path) ? ". È anche nel ripiano" : "") };
-        b.MouseEnter += delegate { b.Background = new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2E)); }; b.MouseLeave += delegate { b.Background = card; };
+        b.MouseEnter += delegate { b.Background = new SolidColorBrush(Color.FromArgb(0x2C, 0xFF, 0xFF, 0xFF)); }; b.MouseLeave += delegate { b.Background = card; };
         Takeable(b, path); return b;
     }
     void Takeable(Border b, string path)
@@ -46,8 +46,8 @@ partial class NotchWindow
     Button planYes;
     void BuildPlan()
     {
-        var yes = planYes = PassButton("Rinomina", Half); yes.Click += delegate { if (plan != null) plan.Answer.TrySetResult(true); }; Lit(yes, true, false); yes.ToolTip = "Invio";
-        var no = PassButton("No", Half); Lit(no, false, false); no.Margin = new Thickness(8, 0, 0, 0); no.Click += delegate { if (plan != null) plan.Answer.TrySetResult(false); }; no.ToolTip = "Esc";
+        var yes = planYes = DropButton("Rinomina"); yes.Click += delegate { if (plan != null) plan.Answer.TrySetResult(true); }; Lit(yes, true, false); yes.ToolTip = "Invio";
+        var no = DropButton("No"); Lit(no, false, false); no.Margin = new Thickness(8, 0, 0, 0); no.Click += delegate { if (plan != null) plan.Answer.TrySetResult(false); }; no.ToolTip = "Esc";
         F<StackPanel>("PlanEnd").Children.Add(yes); F<StackPanel>("PlanEnd").Children.Add(no);
     }
 
