@@ -6,6 +6,25 @@ The number only goes up when people using Droplet would notice:
 - **0.2.1, 0.2.2, …** for a fix;
 - **1.0** when Droplet is finished.
 
+## 0.5.2 (January 2, 2027)
+
+### New
+
+- **Settings:** they slide out of the side of the notch into a glass window. Switches, every choice in plain sight, and a search box.
+- **English:** Droplet follows your Windows language, and you can change it in settings. It understands "timer 10 pasta" or "open YouTube" too.
+- **Mascot:** the chat has a drop with two little eyes. It watches where you type and hops while it waits for the answer.
+- **Glowing letters:** while AI works on your text, its letters light up.
+
+### Improved
+
+- **Chat and Search:** the notch lets go of the edge and floats, then goes back up.
+- **Shortcuts:** you pick them from a list, and if the keys belong to another app I tell you.
+- **Updates:** you can check for one right away from settings.
+
+### Fixed
+
+- Glass drops kept using memory even after they closed.
+
 ## 0.5.1 (January 1, 2027)
 
 ### New

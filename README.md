@@ -4,7 +4,9 @@
 
 Una notch per Windows 11, nera e animata, in alto al centro dello schermo.
 
-Versione attuale: **0.5.1**. Cosa cambia in ogni versione: [CHANGELOG.md](CHANGELOG.md).
+Versione attuale: **0.5.2**. Cosa cambia in ogni versione: [CHANGELOG.md](CHANGELOG.md).
+
+**In English:** Droplet is an animated black notch for Windows 11, with music, search, screen capture, clipboard, timers and AI chat. It speaks English too: download `Droplet.msi` from the [releases page](https://github.com/paninogamer54/Droplet/releases/latest). What changed: [CHANGELOG.en.md](CHANGELOG.en.md).
 
 ![La notch aperta sulla musica](docs/music.png)
 
@@ -51,11 +53,14 @@ Dalla notch si staccano gocce di vetro che vanno dove stai lavorando.
 - **Timer:** da 1 a 180 minuti con un righello da trascinare. Il riquadro si svuota man mano che il tempo passa.
 - **Controlli:** volume, anche solo di ciò che suona (Ctrl+rotellina), cambio dell'uscita audio con un clic, microfoni muti per tutti i programmi (anche con una scorciatoia) e schermo sempre acceso.
 - **Avviso "Sei muto":** resta visibile per tutto il tempo in cui il microfono di Windows è muto, anche a schermo intero. Il muto interno di Discord o Teams non si vede: usa la scorciatoia di Droplet, che vale per tutti. Droplet sceglie la prima libera tra Ctrl+Alt+M, Ctrl+Alt+N e Ctrl+Shift+M; si cambia dalle impostazioni.
-- **Impostazioni:** avvio con Windows, modo di apertura, comportamento sulle finestre grandi, scorciatoie, avvisi e sezioni visibili, in sei gruppi. Si trovano anche scrivendo in Cerca.
+- **Impostazioni:** escono dal fianco della notch e si aprono in una finestra di vetro, che si può spostare. Avvio con Windows, lingua, modo di apertura, scorciatoie, avvisi e sezioni visibili. Si trovano anche scrivendo in Cerca.
+- **Italiano e inglese:** la prima volta segue la lingua di Windows, poi si sceglie dalle impostazioni.
 - **Goccia:** con tre attività insieme la meno importante si stacca a destra come una goccia, poi si riattacca. Una quarta va a sinistra.
 - **Non disturba:** sparisce a schermo intero e, se è vuota, si assottiglia sulle finestre massimizzate.
 
 ![Una risposta nella chat](docs/chat.png)
+
+![La finestra delle impostazioni](docs/settings.png)
 
 ## Uso
 
@@ -107,7 +112,7 @@ mkdir prova
 .\Droplet.exe --test "$PWD\prova"
 ```
 
-In poco più di 30 secondi la cartella contiene `esito.txt` e un'immagine per ogni stato. Così si provano le sezioni di base. Con un numero in fondo si provano le altre: 5 e 6 la cattura, 7 appunti, testo e download, 8 musica e aperture, 9 la ricerca, 10 la chat, 11 gli agenti, 12 il selettore del modello, 13 e 15 l'AI sul testo, 14 la sostituzione in una finestra vera, 16 l'avviso, 17 ritagli, JPG e contagocce, 18 le azioni della chat, 20 il meteo, 21 le schede, 22 la luce della musica, 23 il vetro, 24 le domande sullo schermo, 25 e 26 le gocce, 27 i ritocchi della 0.5.1. Le prove 23, 25 e 27 vogliono un'immagine di sfondo, scritta in `DROPLET_SFONDO`. La 19 usa un modello vero in LM Studio, scritto in `DROPLET_VERO`. Le prove 10, 13, 14, 15, 17, 18, 24, 25, 26 e 27 vogliono dei servizi AI finti, all'indirizzo scritto in `DROPLET_FINTI`: senza, la 10 è ridotta e le altre si saltano.
+In poco più di 30 secondi la cartella contiene `esito.txt` e un'immagine per ogni stato. Così si provano le sezioni di base. Con un numero in fondo si provano le altre: 5 e 6 la cattura, 7 appunti, testo e download, 8 musica e aperture, 9 la ricerca, 10 la chat, 11 gli agenti, 12 il selettore del modello, 13 e 15 l'AI sul testo, 14 la sostituzione in una finestra vera, 16 l'avviso, 17 ritagli, JPG e contagocce, 18 le azioni della chat, 20 il meteo, 21 le schede, 22 la luce della musica, 23 il vetro, 24 le domande sullo schermo, 25 e 26 le gocce, 27 i ritocchi della 0.5.1, 29 l'inglese (con `DROPLET_LINGUA=en`), 30 la finestra delle impostazioni. Le prove 23, 25, 27 e 30 vogliono un'immagine di sfondo, scritta in `DROPLET_SFONDO`. La 19 usa un modello vero in LM Studio, scritto in `DROPLET_VERO`. Le prove 10, 13, 14, 15, 17, 18, 24, 25, 26, 27 e 29 vogliono dei servizi AI finti, all'indirizzo scritto in `DROPLET_FINTI`: senza, la 10 è ridotta e le altre si saltano.
 
 ## File
 
@@ -126,7 +131,10 @@ In poco più di 30 secondi la cartella contiene `esito.txt` e un'immagine per og
 | `MusicGlow.cs`, `MusicWave.cs`, `Transitions.cs`, `SelectionHint.cs` | Luce e onda della musica, transizioni, avviso |
 | `TextEditing.cs`, `DoubleCtrlHotkey.cs` | AI sul testo selezionato; Ctrl premuto due volte |
 | `AgentMonitor.cs` | Stato di Claude Code e Codex |
-| `Settings.cs` | Impostazioni e griglia delle sezioni |
+| `Settings.cs`, `SettingsWindow.cs` | Quali impostazioni ci sono e griglia delle sezioni; la finestra che le mostra |
+| `Language.cs` | Italiano e inglese |
+| `FloatingIsland.cs`, `Mascot.cs` | La notch che si stacca dal bordo; la mascotte |
+| `TextGlow.cs`, `LetterGlow.hlsl` | La luce sulle lettere mentre l'AI lavora |
 | `GlassEffect.cs`, `GlassEffect.hlsl` | Vetro: lettura dello sfondo ed effetto per la scheda video |
 | `GlassDrop.cs` | La goccia che si stacca: movimento, trascinamento, tocco |
 | `FloatingSnippet.cs`, `InlineAnswer.cs`, `FileSuggestions.cs`, `ScreenGuide.cs` | Ritaglio a galla, risposta accanto al testo, file pronto, guida |

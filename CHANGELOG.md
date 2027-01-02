@@ -8,6 +8,25 @@ Il numero cresce solo quando chi usa Droplet se ne accorge:
 
 I piccoli ritocchi escono con la versione successiva.
 
+## 0.5.2 (2 gennaio 2027)
+
+### Nuovo
+
+- **Impostazioni:** escono dal fianco della notch e si aprono in una finestra di vetro. Interruttori, scelte tutte in vista e una ricerca.
+- **Inglese:** Droplet segue la lingua di Windows, e puoi cambiarla dalle impostazioni. Capisce anche "timer 10 pasta" o "open YouTube".
+- **Mascotte:** nella chat c'è una goccia con due occhietti. Guarda dove scrivi e saltella mentre aspetta la risposta.
+- **Luce sulle lettere:** mentre l'AI lavora su un testo, si accendono le sue lettere.
+
+### Migliorato
+
+- **Chat e Cerca:** la notch si stacca dal bordo e galleggia, poi torna su.
+- **Scorciatoie:** si scelgono da un elenco, e se i tasti sono già di un altro programma te lo dico.
+- **Aggiornamenti:** dalle impostazioni puoi controllare subito se ce n'è uno.
+
+### Corretto
+
+- Le gocce di vetro lasciavano memoria occupata anche dopo la chiusura.
+
 ## 0.5.1 (1 gennaio 2027)
 
 ### Nuovo

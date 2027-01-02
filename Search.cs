@@ -13,7 +13,7 @@ using Point = System.Windows.Point;
 
 partial class NotchWindow
 {
-    public const string Version = "0.5.1";
+    public const string Version = "0.5.2";
     const int MaxHits = 6; const double RowH = 46, BarH = 62;
     readonly FileIndex index = new FileIndex();
     readonly Shortcut searchKey = new Shortcut(4, new[] { Lang.T("Alt+Spazio", "Alt+Space"), Lang.T("Ctrl+Spazio", "Ctrl+Space"), Lang.T("Ctrl+Alt+Spazio", "Ctrl+Alt+Space") }, new[] { 0x4001, 0x4002, 0x4003 }, new[] { 0x20, 0x20, 0x20 });
