@@ -39,7 +39,7 @@ partial class NotchWindow
     }
     void TogglePin(Clip c)
     {
-        if (c.Text == null) return; if (!c.Pin && clips.FindAll(delegate(Clip x) { return x.Pin; }).Count >= MaxPins) { Fail("Ne puoi fissare " + MaxPins); return; }
+        if (c.Text == null) return; if (!c.Pin && clips.FindAll(delegate(Clip x) { return x.Pin; }).Count >= MaxPins) { Fail(Lang.T("Ne puoi fissare ", "You can pin ") + MaxPins); return; }
         bool on = !c.Pin; c.Pin = false; PlaceClip(c); c.Pin = on; SavePins(); RefreshClips();
     }
 
@@ -69,8 +69,8 @@ partial class NotchWindow
     }
     void ClipDots(Grid g, Clip c)
     {
-        if (c.Text == null) return; var dots = new List<Border>(); var pin = ClipDot("PinIcon", 10.5, c.Pin ? "Non tenerlo più in testa" : "Tienilo sempre, anche dopo un riavvio", c.Pin, delegate { TogglePin(c); }); pin.VerticalAlignment = VerticalAlignment.Bottom; pin.Margin = new Thickness(0, 0, 14, 6); g.Children.Add(pin); if (!c.Pin) dots.Add(pin);
-        var link = LinkOf(c.Text); if (link != null) { var go = ClipDot("OpenIcon", 10, "Apri il link", false, delegate { StepAside(.8); try { launch(link, ""); } catch { Fail("Non si apre il browser"); } }); go.Margin = new Thickness(0, 6, 14, 0); g.Children.Add(go); dots.Add(go); }
+        if (c.Text == null) return; var dots = new List<Border>(); var pin = ClipDot("PinIcon", 10.5, c.Pin ? Lang.T("Non tenerlo più in testa", "Unpin it") : Lang.T("Tienilo sempre, anche dopo un riavvio", "Keep it forever, even after a restart"), c.Pin, delegate { TogglePin(c); }); pin.VerticalAlignment = VerticalAlignment.Bottom; pin.Margin = new Thickness(0, 0, 14, 6); g.Children.Add(pin); if (!c.Pin) dots.Add(pin);
+        var link = LinkOf(c.Text); if (link != null) { var go = ClipDot("OpenIcon", 10, Lang.T("Apri il link", "Open the link"), false, delegate { StepAside(.8); try { launch(link, ""); } catch { Fail(Lang.T("Non si apre il browser", "The browser won't open")); } }); go.Margin = new Thickness(0, 6, 14, 0); g.Children.Add(go); dots.Add(go); }
         g.MouseEnter += delegate { foreach (var d in dots) Fade(d, 1, 110, 0); }; g.MouseLeave += delegate { foreach (var d in dots) Fade(d, 0, 160, 0); };
     }
 }

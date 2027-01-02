@@ -16,7 +16,7 @@ partial class NotchWindow
     public const string Version = "0.5.1";
     const int MaxHits = 6; const double RowH = 46, BarH = 62;
     readonly FileIndex index = new FileIndex();
-    readonly Shortcut searchKey = new Shortcut(4, new[] { "Alt+Spazio", "Ctrl+Spazio", "Ctrl+Alt+Spazio" }, new[] { 0x4001, 0x4002, 0x4003 }, new[] { 0x20, 0x20, 0x20 });
+    readonly Shortcut searchKey = new Shortcut(4, new[] { Lang.T("Alt+Spazio", "Alt+Space"), Lang.T("Ctrl+Spazio", "Ctrl+Space"), Lang.T("Ctrl+Alt+Spazio", "Ctrl+Alt+Space") }, new[] { 0x4001, 0x4002, 0x4003 }, new[] { 0x20, 0x20, 0x20 });
     readonly List<HitRow> rows = new List<HitRow>();
     List<Hit> hits = new List<Hit>();
     bool searching; int searchTurn, chosen; string answered = "";
@@ -48,7 +48,7 @@ partial class NotchWindow
 
     void SearchHint()
     {
-        F<TextBlock>("SearchHintText").Text = (searchKey.Name != null ? searchKey.Name + " da qualsiasi finestra" : "Clicca e scrivi");
+        F<TextBlock>("SearchHintText").Text = (searchKey.Name != null ? searchKey.Name + Lang.T(" da qualsiasi finestra", " from any window") : Lang.T("Clicca e scrivi", "Click and type"));
     }
 
     void StartSearch()
@@ -113,7 +113,7 @@ partial class NotchWindow
         var none = F<TextBlock>("SearchNone");
         bool nothing = answered.Length > 0 && hits.Count == 0; if (nothing && none.Visibility != Visibility.Visible) Arrive(none, 160, 110);
         none.Visibility = nothing ? Visibility.Visible : Visibility.Collapsed;
-        none.Text = index.Building && !index.Ready ? "Sto guardando i dischi per la prima volta, un attimo…" : "Nessun file con questo nome";
+        none.Text = index.Building && !index.Ready ? Lang.T("Sto guardando i dischi per la prima volta, un attimo…", "Looking at your drives for the first time, one moment…") : Lang.T("Nessun file con questo nome", "No file with this name");
         Choose_(chosen);
         if (searching) Retarget();
     }
@@ -131,7 +131,7 @@ partial class NotchWindow
         else if (e.Key == Key.Up) Choose_(chosen - 1);
         else if (e.Key == Key.Enter) OpenHit(chosen, ctrl);
         else if (e.Key == Key.Escape) StopSearch(true);
-        else if (e.Key == Key.C && ctrl && F<TextBox>("SearchBox").SelectionLength == 0 && chosen < hits.Count && !hits[chosen].App && hits[chosen].Go == null) { PutClip(new Clip { Files = new[] { hits[chosen].Path } }); StopSearch(true); Notice(null, "File copiato", "ClipIcon"); }
+        else if (e.Key == Key.C && ctrl && F<TextBox>("SearchBox").SelectionLength == 0 && chosen < hits.Count && !hits[chosen].App && hits[chosen].Go == null) { PutClip(new Clip { Files = new[] { hits[chosen].Path } }); StopSearch(true); Notice(null, Lang.T("File copiato", "File copied"), "ClipIcon"); }
         else return;
         e.Handled = true;
     }
@@ -149,7 +149,7 @@ partial class NotchWindow
             else launch(h.Path, "");
             StopSearch(false);
         }
-        catch { StopSearch(true); Fail(File.Exists(h.Path) ? "Non si apre" : "Il file non c'è più"); }
+        catch { StopSearch(true); Fail(File.Exists(h.Path) ? Lang.T("Non si apre", "Can't open it") : Lang.T("Il file non c'è più", "The file is gone")); }
     }
 
     int armedHit = -1; Point hitDown;
@@ -180,7 +180,7 @@ class HitRow
     {
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(50, 0, 84, 1) };
         words.Children.Add(name); words.Children.Add(where);
-        Reveal = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(16), Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 8, 0), Visibility = Visibility.Collapsed, ToolTip = "Mostra nella cartella (Ctrl+Invio)" };
+        Reveal = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(16), Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 8, 0), Visibility = Visibility.Collapsed, ToolTip = Lang.T("Mostra nella cartella (Ctrl+Invio)", "Show in folder (Ctrl+Enter)") };
         Reveal.Child = new System.Windows.Shapes.Path { Width = 16, Height = 16, Data = (Geometry)host.FindResource("FolderIcon"), Fill = new SolidColorBrush(Color.FromRgb(0x4D, 0xE8, 0xC2)) };
         Reveal.MouseEnter += delegate { Reveal.Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)); };
         Reveal.MouseLeave += delegate { Reveal.Background = Brushes.Transparent; };
@@ -251,7 +251,7 @@ class HitRow
 
     static string Friendly(string dir)
     {
-        if (dir.StartsWith(Home, StringComparison.OrdinalIgnoreCase)) dir = dir.Length == Home.Length ? "Cartella personale" : dir.Substring(Home.Length + 1);
+        if (dir.StartsWith(Home, StringComparison.OrdinalIgnoreCase)) dir = dir.Length == Home.Length ? Lang.T("Cartella personale", "Personal folder") : dir.Substring(Home.Length + 1);
         var p = dir.Split('\\');
         return p.Length <= 4 ? string.Join(" › ", p) : p[0] + " › … › " + p[p.Length - 2] + " › " + p[p.Length - 1];
     }
@@ -259,6 +259,6 @@ class HitRow
     {
         if (t == DateTime.MinValue) return "";
         int d = (int)(DateTime.Today - t.Date).TotalDays;
-        return d <= 0 ? "Oggi" : d == 1 ? "Ieri" : t.ToString(d < 300 ? "d MMM" : "MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("it-IT"));
+        return d <= 0 ? Lang.T("Oggi", "Today") : d == 1 ? Lang.T("Ieri", "Yesterday") : t.ToString(d < 300 ? "d MMM" : "MMM yyyy", Lang.Culture);
     }
 }

@@ -21,7 +21,7 @@ partial class NotchWindow
 
     void BuildTour()
     {
-        tourGo = DropButton("Inizia"); tourSkip = DropButton("Salta"); tourSkip.Margin = new Thickness(8, 0, 0, 0);
+        tourGo = DropButton(Lang.T("Inizia", "Start")); tourSkip = DropButton(Lang.T("Salta", "Skip")); tourSkip.Margin = new Thickness(8, 0, 0, 0);
         tourGo.Click += delegate { if (touring && tourYes != null) tourYes(); }; tourSkip.Click += delegate { if (touring && tourNo != null) tourNo(); };
         F<StackPanel>("TourEnd").Children.Add(tourGo); F<StackPanel>("TourEnd").Children.Add(tourSkip);
         F<Grid>("Tour").MouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; TourSpin(e.Delta < 0 ? 1 : -1); };
@@ -50,34 +50,34 @@ partial class NotchWindow
     {
         if (!touring && !tourWait) return;
         prefs["benvenuto"] = "fatto"; if (tourWait) { tourWait = false; EndHint(); return; }
-        CloseTour(); if (done) Notice(null, "Tutto pronto", "SparkIcon");
+        CloseTour(); if (done) Notice(null, Lang.T("Tutto pronto", "All set"), "SparkIcon");
     }
     // Il primo gesto si impara facendolo: la notch si chiude e aspetta il mouse
     void TourHover()
     {
-        CloseTour(); tourWait = true; const string say = "Passa qui il mouse";
+        CloseTour(); tourWait = true; string say = Lang.T("Passa qui il mouse", "Hover here");
         F<TextBlock>("CHintText").Text = F<TextBlock>("CHintLit").Text = say; ListenHint();
         F<Rectangle>("CHintCaret").BeginAnimation(OpacityProperty, null); F<Rectangle>("CHintCaret").Opacity = 0;
         F<TextBlock>("CHintText").BeginAnimation(OpacityProperty, new DoubleAnimation(.45, 1, TimeSpan.FromMilliseconds(750)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
     }
-    void HintWords() { F<TextBlock>("CHintText").Text = F<TextBlock>("CHintLit").Text = "Seleziona prima un testo"; F<Rectangle>("CHintCaret").Opacity = 1; }
+    void HintWords() { F<TextBlock>("CHintText").Text = F<TextBlock>("CHintLit").Text = Lang.T("Seleziona prima un testo", "Select some text first"); F<Rectangle>("CHintCaret").Opacity = 1; }
 
     // ---------- I passi ----------
 
     void ShowStep(int step)
     {
         tourAt = step; StopTyping(); tourTabs.Clear(); tourKeys.Clear(); tourZone = null; tourThumb = null; tourSpins = 0;
-        var stage = new Grid { Height = 92, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 26, 0, 0) }; string title, text, yes = "Avanti", no = "Salta"; bool lit_ = false;
+        var stage = new Grid { Height = 92, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 26, 0, 0) }; string title, text, yes = Lang.T("Avanti", "Next"), no = Lang.T("Salta", "Skip"); bool lit_ = false;
         tourYes = delegate { ShowStep(step + 1); }; tourNo = delegate { EndTour(false); };
         switch (step)
         {
-            case 0: title = "Ciao, sono Droplet"; text = "Vivo quassù, al centro dello schermo. Un minuto e sai usarmi."; yes = "Inizia"; lit_ = true; DrawHello(stage); tourYes = TourHover; break;
-            case 1: title = "Ora gira la rotellina"; text = "Ogni scatto è una sezione. Questa è Musica."; DrawWheel(stage); break;
-            case 2: title = "Tre scorciatoie da ricordare"; text = "Provale adesso: si accendono."; DrawKeys(stage); break;
-            case 3: title = "Trascinami i file"; text = "Li tengo qui e li riprendi da un'altra finestra. L'originale non si sposta."; DrawFile(stage); break;
-            case 4: title = "Mi accendo insieme a Windows?"; text = "Così mi trovi sempre. Si cambia dalle impostazioni."; yes = "Sì"; no = "No"; lit_ = true; DrawStart(stage);
+            case 0: title = Lang.T("Ciao, sono Droplet", "Hi, I'm Droplet"); text = Lang.T("Vivo quassù, al centro dello schermo. Un minuto e sai usarmi.", "I live up here, at the top of your screen. One minute and you'll know me."); yes = Lang.T("Inizia", "Start"); lit_ = true; DrawHello(stage); tourYes = TourHover; break;
+            case 1: title = Lang.T("Ora gira la rotellina", "Now scroll the wheel"); text = Lang.T("Ogni scatto è una sezione. Questa è Musica.", "Each step is a section. This one is Music."); DrawWheel(stage); break;
+            case 2: title = Lang.T("Tre scorciatoie da ricordare", "Three shortcuts to remember"); text = Lang.T("Provale adesso: si accendono.", "Try them now: they light up."); DrawKeys(stage); break;
+            case 3: title = Lang.T("Trascinami i file", "Drag your files to me"); text = Lang.T("Li tengo qui e li riprendi da un'altra finestra. L'originale non si sposta.", "I keep them here for any other window. The original doesn't move."); DrawFile(stage); break;
+            case 4: title = Lang.T("Mi accendo insieme a Windows?", "Start me with Windows?"); text = Lang.T("Così mi trovi sempre. Si cambia dalle impostazioni.", "So I'm always here. You can change it in settings."); yes = Lang.T("Sì", "Yes"); no = "No"; lit_ = true; DrawStart(stage);
                 tourYes = delegate { TourStart(true); ShowStep(5); }; tourNo = delegate { TourStart(false); ShowStep(5); }; break;
-            default: bool has = service != null; title = "L'AI, se ti va"; text = has ? "È già collegata: la apri quando vuoi con " + KeyOr(chatKey, "Ctrl+Alt+A") + "." : "Serve una tua chiave o un modello sul PC. Tutto il resto funziona senza."; yes = has ? "Prova la chat" : "Collega l'AI"; no = has ? "Fine" : "Più tardi"; lit_ = true; DrawAsk(stage);
+            default: bool has = service != null; title = Lang.T("L'AI, se ti va", "AI, if you want it"); text = has ? Lang.T("È già collegata: la apri quando vuoi con ", "It's already connected: open it anytime with ") + KeyOr(chatKey, "Ctrl+Alt+A") + "." : Lang.T("Serve una tua chiave o un modello sul PC. Tutto il resto funziona senza.", "You need your own key or a model on your PC. Everything else works without it."); yes = has ? Lang.T("Prova la chat", "Try the chat") : Lang.T("Collega l'AI", "Connect AI"); no = has ? Lang.T("Fine", "Done") : Lang.T("Più tardi", "Later"); lit_ = true; DrawAsk(stage);
                 tourYes = delegate { prefs["benvenuto"] = "fatto"; touring = false; StopTyping(); var g = F<Grid>("Tour"); g.IsHitTestVisible = false; Sink(g, 120, delegate { if (!touring) g.Visibility = Visibility.Collapsed; }); StartChat(); }; tourNo = delegate { EndTour(true); }; break;
         }
         var face = new Grid(); face.Children.Add(stage);
@@ -126,16 +126,16 @@ partial class NotchWindow
         if (!touring || tourAt != 1 || tourTabs.Count == 0) return;
         ((Path)tourTabs[tourPage]).Fill = new SolidColorBrush(Color.FromRgb(0xA3, 0xA3, 0xAA)); tourPage = (tourPage + move + AllPages.Length) % AllPages.Length; ((Path)tourTabs[tourPage]).Fill = new SolidColorBrush(Lagoon);
         ((TranslateTransform)tourThumb.RenderTransform).BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(44 * tourPage, TimeSpan.FromMilliseconds(260)) { EasingFunction = new BackEase { Amplitude = .3, EasingMode = EasingMode.EaseOut } });
-        tourText.Text = "Ogni scatto è una sezione. Questa è " + PageName(AllPages[tourPage]) + "."; if (++tourSpins == 3) TourDone(null);
+        tourText.Text = Lang.T("Ogni scatto è una sezione. Questa è ", "Each step is a section. This one is ") + PageName(AllPages[tourPage]) + "."; if (++tourSpins == 3) TourDone(null);
     }
     void DrawKeys(Grid s)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var all = new[] { new[] { "cerca", "Cerca file e app", KeyOr(searchKey, testDir != null ? "Alt+Spazio" : null) }, new[] { "testo", "Correggi un testo", prefs["scorciatoia.testi"] == null || prefs["scorciatoia.testi"] == "doppio" ? "Ctrl+Ctrl" : editKey.Name }, new[] { "chat", "Chiedi all'AI", KeyOr(chatKey, testDir != null ? "Ctrl+Alt+A" : null) } };
+        var all = new[] { new[] { "cerca", Lang.T("Cerca file e app", "Search files and apps"), KeyOr(searchKey, testDir != null ? Lang.T("Alt+Spazio", "Alt+Space") : null) }, new[] { "testo", Lang.T("Correggi un testo", "Fix some text"), prefs["scorciatoia.testi"] == null || prefs["scorciatoia.testi"] == "doppio" ? "Ctrl+Ctrl" : editKey.Name }, new[] { "chat", Lang.T("Chiedi all'AI", "Ask the AI"), KeyOr(chatKey, testDir != null ? "Ctrl+Alt+A" : null) } };
         foreach (var k in all)
         {
             var caps = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-            foreach (var cap in (k[2] ?? "Spenta").Split('+')) caps.Children.Add(new Border { Height = 28, MinWidth = 28, CornerRadius = new CornerRadius(7), Margin = new Thickness(2, 0, 2, 0), Padding = new Thickness(7, 0, 7, 1), Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), Child = new TextBlock { Text = cap, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center } });
+            foreach (var cap in (k[2] ?? Lang.T("Spenta", "Off")).Split('+')) caps.Children.Add(new Border { Height = 28, MinWidth = 28, CornerRadius = new CornerRadius(7), Margin = new Thickness(2, 0, 2, 0), Padding = new Thickness(7, 0, 7, 1), Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), Child = new TextBlock { Text = cap, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center } });
             var pile = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; pile.Children.Add(caps); pile.Children.Add(new TextBlock { Text = k[1], FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xC7, 0xC7, 0xCC)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) });
             var card = new Border { Width = 142, Height = 82, CornerRadius = new CornerRadius(16), Background = new SolidColorBrush(((SolidColorBrush)host.FindResource("Card")).Color), Margin = new Thickness(4, 0, 4, 0), Child = pile }; row.Children.Add(card); tourKeys[k[0]] = card; if (k[2] == null) card.Tag = "visto";
         }
@@ -148,7 +148,7 @@ partial class NotchWindow
         c.Tag = "visto"; c.Background.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Color.FromArgb(0xE0, 0x12, 0x46, 0x3B), TimeSpan.FromMilliseconds(160)));
         var z = new ScaleTransform(.94, .94); c.RenderTransformOrigin = new Point(.5, .5); c.RenderTransform = z; var a = new DoubleAnimation(1, TimeSpan.FromMilliseconds(320)) { EasingFunction = new BackEase { Amplitude = .6, EasingMode = EasingMode.EaseOut } }; z.BeginAnimation(ScaleTransform.ScaleXProperty, a); z.BeginAnimation(ScaleTransform.ScaleYProperty, a);
         foreach (UIElement cap in ((StackPanel)((StackPanel)c.Child).Children[0]).Children) ((TextBlock)((Border)cap).Child).Foreground = new SolidColorBrush(Lagoon);
-        bool all = true; foreach (var k in tourKeys.Values) all &= (string)k.Tag == "visto"; if (all) TourDone("Perfetto. Funzionano da qualsiasi finestra."); return true;
+        bool all = true; foreach (var k in tourKeys.Values) all &= (string)k.Tag == "visto"; if (all) TourDone(Lang.T("Perfetto. Funzionano da qualsiasi finestra.", "Perfect. They work from any window.")); return true;
     }
     void DrawFile(Grid s)
     {
@@ -161,7 +161,7 @@ partial class NotchWindow
     void TourDropped(int n)
     {
         if (!touring || tourAt != 3 || tourZone == null) return; TourOver(true); var g = (Grid)tourZone.Child; g.Children.RemoveAt(1); var v = new Grid { Width = 18, Height = 18, LayoutTransform = new ScaleTransform(1.7, 1.7), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; g.Children.Add(v); Verdict(v, true);
-        TourDone(n == 1 ? "Preso: lo trovi nella sezione Ripiano." : "Presi: li trovi nella sezione Ripiano.");
+        TourDone(n == 1 ? Lang.T("Preso: lo trovi nella sezione Ripiano.", "Got it: it's in the Shelf section.") : Lang.T("Presi: li trovi nella sezione Ripiano.", "Got them: they're in the Shelf section."));
     }
     void DrawStart(Grid s)
     {
@@ -170,7 +170,7 @@ partial class NotchWindow
         track.Background.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(Lagoon, TimeSpan.FromMilliseconds(300)) { BeginTime = TimeSpan.FromMilliseconds(560) });
     }
     // Tre domande vere che si scrivono da sole: si capisce a cosa serve senza spiegarlo
-    static readonly string[] TourAsks = { "trova la bolletta di novembre", "fai uno screenshot e dimmi cosa devo fare", "unisci queste foto in un PDF" };
+    static readonly string[] TourAsks = { Lang.T("trova la bolletta di novembre", "find the November bill"), Lang.T("fai uno screenshot e dimmi cosa devo fare", "take a screenshot and tell me what to do"), Lang.T("unisci queste foto in un PDF", "merge these photos into a PDF") };
     void DrawAsk(Grid s)
     {
         var line = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(18, 0, 18, 0) }; line.Children.Add(Ink("ChatIcon", 18, new SolidColorBrush(Lagoon)));

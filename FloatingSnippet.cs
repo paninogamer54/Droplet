@@ -17,18 +17,18 @@ partial class NotchWindow
     // Un file appena scaricato si prende direttamente dalla notch. Le foto HEIC e WebP con un clic diventano JPG
     string[] ready; bool ReadyHere { get { return ready != null && ShotOn && !open && noteIcon == null && captureError == null; } }
     void FreshFiles(string[] paths) { ready = paths; freshEnd = DateTime.Now.AddSeconds(12); shotUntil = DateTime.Now.AddSeconds(4.5); }
-    string ReadyHint { get { return Array.Exists(ready, CanJpg) ? "Clic: diventa JPG" : "Trascinalo dove ti serve"; } }
+    string ReadyHint { get { return Array.Exists(ready, CanJpg) ? Lang.T("Clic: diventa JPG", "Click: turn it into JPG") : Lang.T("Trascinalo dove ti serve", "Drag it where you need it"); } }
     void ReadyHover() { if (!ReadyHere || !hover || note == ReadyHint) return; note = ReadyHint; RefreshCompact(); }
     void DragReady()
     {
-        tugging = false; var n = F<Grid>("Notch"); n.ReleaseMouseCapture(); var paths = Array.FindAll(ready, System.IO.File.Exists); ready = null; shotUntil = DateTime.Now; hover = false; StepAside(1.2); RefreshCompact(); if (paths.Length == 0) { Fail("Quel file non c'è più"); return; }
+        tugging = false; var n = F<Grid>("Notch"); n.ReleaseMouseCapture(); var paths = Array.FindAll(ready, System.IO.File.Exists); ready = null; shotUntil = DateTime.Now; hover = false; StepAside(1.2); RefreshCompact(); if (paths.Length == 0) { Fail(Lang.T("Quel file non c'è più", "That file is gone")); return; }
         draggingOut = true; try { DragDrop.DoDragDrop(n, new DataObject(DataFormats.FileDrop, paths), DragDropEffects.Copy); } catch { } finally { draggingOut = false; }
     }
     async void ReadyJpg(string[] paths)
     {
-        ready = null; shotUntil = DateTime.Now; StepAside(1.2); await ToJpg(paths); var bad = Array.Find(paths, delegate(string p) { return jpgError.ContainsKey(p); }); if (bad != null) { Fail("Non riesco a convertirla"); return; }
+        ready = null; shotUntil = DateTime.Now; StepAside(1.2); await ToJpg(paths); var bad = Array.Find(paths, delegate(string p) { return jpgError.ContainsKey(p); }); if (bad != null) { Fail(Lang.T("Non riesco a convertirla", "Can't convert it")); return; }
         var made_ = files.FindAll(delegate(string p) { return visiting.ContainsKey(p) && p.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase); }); if (made_.Count == 0) return; var now = made_.GetRange(0, Math.Min(paths.Length, made_.Count)).ToArray();
-        Notice(Native.Thumbnail(now[0], 96) as BitmapSource, now.Length > 1 ? now.Length + " foto in JPG" : System.IO.Path.GetFileName(now[0]), null); FreshFiles(now);
+        Notice(Native.Thumbnail(now[0], 96) as BitmapSource, now.Length > 1 ? now.Length + Lang.T(" foto in JPG", " photos to JPG") : System.IO.Path.GetFileName(now[0]), null); FreshFiles(now);
     }
 
     void Fresh(BitmapSource img) { fresh = img; freshEnd = DateTime.Now.AddSeconds(9); }

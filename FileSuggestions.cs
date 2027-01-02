@@ -82,15 +82,15 @@ partial class NotchWindow
     }
     static string Ago(DateTime t)
     {
-        if (t == DateTime.MinValue) return "nel ripiano"; var n = DateTime.Now; double m = (n - t).TotalMinutes; if (m < 1.5) return "adesso"; if (m < 60) return Math.Round(m) + " minuti fa";
-        if (t.Date == n.Date) return "oggi alle " + t.ToString("H:mm"); if (t.Date == n.Date.AddDays(-1)) return "ieri"; return t.ToString(t.Year == n.Year ? "d MMMM" : "d MMM yyyy", new System.Globalization.CultureInfo("it-IT"));
+        if (t == DateTime.MinValue) return Lang.T("nel ripiano", "on the shelf"); var n = DateTime.Now; double m = (n - t).TotalMinutes; if (m < 1.5) return Lang.T("adesso", "just now"); if (m < 60) return Math.Round(m) + Lang.T(" minuti fa", " min ago");
+        if (t.Date == n.Date) return Lang.T("oggi alle ", "today at ") + t.ToString("H:mm"); if (t.Date == n.Date.AddDays(-1)) return Lang.T("ieri", "yesterday"); return t.ToString(t.Year == n.Year ? "d MMMM" : "d MMM yyyy", Lang.Culture);
     }
 
     void ShowReady(IntPtr d, List<KeyValuePair<string, DateTime>> list, string app = null)
     {
         given = false; if (ready_ != null) ready_.Return(); Goccia g = null; g = Born(delegate { if (ready_ == g) ready_ = null; }); ready_ = g; g.Shade = .06; g.Veil = .5; const double W_ = 236; double H_ = 42 + list.Count * 58;
         var face = new Grid { Background = Brushes.Transparent, Width = W_, Height = H_ }; var rows = new StackPanel { Margin = new Thickness(8, 11, 8, 0) }; face.Children.Add(rows);
-        rows.Children.Add(new TextBlock { Text = list[0].Value == DateTime.MinValue ? "I tuoi file" : "Ultimi file", FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(0xD0, 0xD0, 0xD6)), Margin = new Thickness(12, 0, 0, 6) });
+        rows.Children.Add(new TextBlock { Text = list[0].Value == DateTime.MinValue ? Lang.T("I tuoi file", "Your files") : Lang.T("Ultimi file", "Latest files"), FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(0xD0, 0xD0, 0xD6)), Margin = new Thickness(12, 0, 0, 6) });
         foreach (var f in list)
         {
             var path = f.Key; var r = new Border { Height = 54, CornerRadius = new CornerRadius(16), Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 0, 4), ToolTip = path };
@@ -119,9 +119,9 @@ partial class NotchWindow
 
     async void GiveFile(IntPtr d, string path)
     {
-        given = true; var g = ready_; if (!File.Exists(path)) { Fail("Quel file non c'è più"); return; } var box = NameBox(d); IntPtr r;
+        given = true; var g = ready_; if (!File.Exists(path)) { Fail(Lang.T("Quel file non c'è più", "That file is gone")); return; } var box = NameBox(d); IntPtr r;
         bool sent = box != IntPtr.Zero && SendMessageTimeout(box, 0x0C, IntPtr.Zero, path, 2, 800, out r) != IntPtr.Zero; await Task.Delay(60); sent = sent && TextOf(box) == path;
-        if (!sent) { Fail("Questo programma non lo accetta"); return; } ChoseFile(AppOf(d), path, true);
+        if (!sent) { Fail(Lang.T("Questo programma non lo accetta", "This program doesn't accept it")); return; } ChoseFile(AppOf(d), path, true);
         PostMessage(GetDlgItem(d, 1), 0xF5, IntPtr.Zero, IntPtr.Zero); if (g != null) g.Return();
     }
 }

@@ -44,11 +44,11 @@ partial class NotchWindow
         int turn = ++pickTurn;
         try
         {
-            var l = await Task.Run(async delegate { if (s.Local && !await ai.Awake(s, CancellationToken.None)) throw new AiError(s.Name + " non risponde"); return await ai.Models(s, null, CancellationToken.None); });
+            var l = await Task.Run(async delegate { if (s.Local && !await ai.Awake(s, CancellationToken.None)) throw new AiError(s.Name + Lang.T(" non risponde", " isn't responding")); return await ai.Models(s, null, CancellationToken.None); });
             modelLists[s.Id] = l;
         }
         catch (AiError e) { if (turn == pickTurn) pickError = e.Message; }
-        catch { if (turn == pickTurn) pickError = "Non riesco a leggere i modelli"; }
+        catch { if (turn == pickTurn) pickError = Lang.T("Non riesco a leggere i modelli", "Can't read the models"); }
         if (turn == pickTurn && choosing) { DrawBrains(); DrawModels(); }
     }
 
@@ -74,14 +74,14 @@ partial class NotchWindow
             b.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; F<TextBox>("ChatBox").Text = ""; Look(s); if (testDir == null) F<TextBox>("ChatBox").Focus(); };
             list.Children.Add(b);
         }
-        var add = Row(30, 10); add.Child = new TextBlock { Text = "+  Chiave", FontSize = 13, Foreground = new SolidColorBrush(Lagoon), Margin = new Thickness(11, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        Lights(add, delegate { return false; }); add.ToolTip = "Claude, OpenAI, Gemini, OpenRouter, Groq, Grok, Mistral o DeepSeek";
+        var add = Row(30, 10); add.Child = new TextBlock { Text = Lang.T("+  Chiave", "+  Key"), FontSize = 13, Foreground = new SolidColorBrush(Lagoon), Margin = new Thickness(11, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        Lights(add, delegate { return false; }); add.ToolTip = Lang.T("Claude, OpenAI, Gemini, OpenRouter, Groq, Grok, Mistral o DeepSeek", "Claude, OpenAI, Gemini, OpenRouter, Groq, Grok, Mistral or DeepSeek");
         add.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; Choose(false); EnterKey(true); };
         list.Children.Add(add);
 
         // In fondo: le poche cose che riguardano la conversazione
         F<TextBlock>("ThinkText").Visibility = looking != null && looking.Local ? Visibility.Visible : Visibility.Collapsed;
-        F<TextBlock>("ThinkText").Text = ai.Think ? "Ragiona: sì" : "Ragiona: no";
+        F<TextBlock>("ThinkText").Text = ai.Think ? Lang.T("Ragiona: sì", "Reasoning: on") : Lang.T("Ragiona: no", "Reasoning: off");
         F<TextBlock>("ThinkText").Foreground = new SolidColorBrush(ai.Think ? Lagoon : Dim);
         F<TextBlock>("DropKey").Visibility = looking != null && !looking.Local ? Visibility.Visible : Visibility.Collapsed;
         F<TextBlock>("FreshTalk").Visibility = talk.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -92,13 +92,13 @@ partial class NotchWindow
         var list = F<StackPanel>("ModelList"); list.Children.Clear(); picks.Clear();
         List<string> all; string q = F<TextBox>("ChatBox").Text.Trim();
         if (looking == null) return;
-        if (!modelLists.TryGetValue(looking.Id, out all)) { list.Children.Add(Quiet(pickError ?? "Leggo i modelli…", pickError != null)); return; }
+        if (!modelLists.TryGetValue(looking.Id, out all)) { list.Children.Add(Quiet(pickError ?? Lang.T("Leggo i modelli…", "Reading the models…"), pickError != null)); return; }
         foreach (var m in all)
         {
             if (!Array.TrueForAll(q.Split(' '), delegate(string w) { return m.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0 || Short(m).IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0; })) continue;
             picks.Add(m); if (picks.Count == 60) break;
         }
-        if (picks.Count == 0) { list.Children.Add(Quiet("Nessun modello con questo nome", false)); return; }
+        if (picks.Count == 0) { list.Children.Add(Quiet(Lang.T("Nessun modello con questo nome", "No model with this name"), false)); return; }
         if (q.Length == 0 && looking == service) pickAt = Math.Max(0, picks.IndexOf(model));
         pickAt = Math.Max(0, Math.Min(picks.Count - 1, pickAt));
         for (int i = 0; i < picks.Count; i++)

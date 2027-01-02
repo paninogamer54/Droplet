@@ -53,7 +53,7 @@ partial class NotchWindow
         ListenHint(); await Task.Delay(260); Shot("h1-ascolta"); Check("il cursore compare subito", hinting && F<Grid>("CHint").IsVisible && w.Target == hintW);
         SayHint(); await Task.Delay(500); Shot("h2-si-seleziona"); await Task.Delay(500); Shot("h3-selezionato"); Check("frase selezionata per intero", F<Border>("CHintMark").ActualWidth > 100);
         await Task.Delay(2200); Check("poi sparisce e tutto e' fermo", !hinting && !animating && w.X == 180 && !F<Grid>("CHint").IsVisible);
-        foreach (var why in new[] { "Troppo lungo: selezionane meno", "È una chiave: non la mando" })
+        foreach (var why in new[] { Lang.T("Troppo lungo: selezionane meno", "Too long: select less"), Lang.T("È una chiave: non la mando", "That's a key: I won't send it") })
         { Fail(why); await Task.Delay(800); Shot("h4-" + why.Length); var n = F<TextBlock>("CNote"); n.Measure(new Size(999, 30)); Check("ci sta tutta: " + why, n.Text == why && n.DesiredSize.Width <= F<Grid>("Compact").ActualWidth); await Task.Delay(2600); }
         title = "Brano"; artist = "Prova"; playing = true; RefreshMusic();
         for (int i = 0; i < 6; i++) { await Task.Delay(i == 0 ? 800 : 230); Shot("o" + i); }

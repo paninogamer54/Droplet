@@ -19,7 +19,8 @@ using Point = System.Windows.Point;
 sealed class Pezzo
 {
     public readonly Spring X = new Spring(0), Y = new Spring(0), W = new Spring(18), H = new Spring(18), R = new Spring(18), Feel = new Spring(0);
-    public double Stiff = 150, Drag = 20, Ink; public bool On, Fit; // Fit: il contenuto cambia misura insieme alla goccia (le immagini)
+    public double Stiff = 150, Drag = 20, Ink; public bool On, Fit, Corner; // Corner: il contenuto parte dall'angolo in alto a sinistra e si scopre crescendo
+    // Fit: il contenuto cambia misura insieme alla goccia (le immagini)
     public FrameworkElement Face; public Border Dark; public double FaceW, FaceH, Show = 1; // Dark: il nero di chi non ha il vetro
     public void Born(double x, double y, double r) { On = true; foreach (var s in new[] { X, Y }) s.V = 0; X.X = X.Target = x; Y.X = Y.Target = y; foreach (var s in new[] { W, H, R }) { s.X = s.Target = r; s.V = 0; } }
     public void Go(double x, double y, double k, double c) { X.Target = x; Y.Target = y; Stiff = k; Drag = c; }
@@ -42,7 +43,9 @@ sealed class Goccia
     WriteableBitmap clear, soft; bool asked; Int32Rect area; double glassIn; int texW, texH;
     public readonly Pezzo Body = new Pezzo(), Left = new Pezzo(), Right = new Pezzo(); readonly Pezzo[] all;
     readonly Spring neck = new Spring(.5), join = new Spring(.5), glow = new Spring(0), spread = new Spring(46), dent = new Spring(0);
-    public double Stretch = 1, Shade, Veil; public bool Home, Held, Dead; public bool Over; public Action Gone; public Action<bool> Hover; public Action<Goccia> Each; // Each: a ogni passo, prima di disegnare
+    public double Stretch = 1, Shade, Veil; public bool Big, Awake; // Big: una finestra, non una goccia: sta di fianco alla notch e non si lancia via
+    public double Neck { set { neck.X = neck.Target = value; } } public void Room(double w, double h) { wl = wr = Up(w / 2 * 1.1 + 44); wt = wb = Up(h / 2 * 1.1 + 44); } // il posto che le servira', chiesto subito
+    public bool Home, Held, Dead; public bool Over; public Action Gone; public Action<bool> Hover; public Action<Goccia> Each; // Each: a ogni passo, prima di disegnare
     Point grip, lamp, finger; Pezzo under; readonly Queue<KeyValuePair<double, Point>> trail = new Queue<KeyValuePair<double, Point>>(); double clock;
 
     public Goccia(NotchWindow own, VetroEffect look, Lente lens)
@@ -52,7 +55,7 @@ sealed class Goccia
         foreach (var p in all) { p.Dark = new Border { Background = Brushes.Black, Visibility = Visibility.Collapsed, IsHitTestVisible = false }; if (look == null) Layer.Children.Add(p.Dark); }
     }
 
-    static readonly Brush Nothing = new ImageBrush(BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgr32, null, new byte[4], 4)); // finche' non si e' letto lo sfondo
+    static readonly Brush Nothing = Blank(); static Brush Blank() { var b = new ImageBrush(BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgr32, null, new byte[4], 4)); b.Freeze(); return b; } // finche' non si e' letto lo sfondo
 
     // ---------- Contenuto ----------
 
@@ -91,8 +94,9 @@ sealed class Goccia
     public void Release()
     {
         Held = false; var v = new Vector(); if (trail.Count > 1) { var a = trail.Peek(); KeyValuePair<double, Point> b = a; foreach (var x in trail) b = x; if (b.Key > a.Key) v = (b.Value - a.Value) / (b.Key - a.Key); }
-        if (v.Y < -1100 && Math.Abs(v.Y) > Math.Abs(v.X) * .8 || own.Where().Y < 34 && Math.Abs(own.Where().X - own.Middle) < 150) { Return(95); return; }
+        if (!Big && v.Y < -1100 && Math.Abs(v.Y) > Math.Abs(v.X) * .8 || own.Where().Y < 34 && Math.Abs(own.Where().X - own.Middle) < 150) { Return(95); return; }
         var size = own.Floor; double x1 = Body.X.Target + v.X * .07, y1 = Body.Y.Target + v.Y * .07;
+        if (Big) { Body.Go(Math.Max(60, Math.Min(size.Width - 60, x1)), Math.Max(Body.H.Target + 8, Math.Min(size.Height - 90 + Body.H.Target, y1)), 190, 24); return; } // la sua testata resta sempre a portata
         Body.Go(Math.Max(40, Math.Min(size.Width - 40, x1)), Math.Max(Math.Min(Body.H.Target + 8, 60), Math.Min(size.Height - 30, y1)), 190, 24);
     }
     public void Return(double k = 80) { if (Home || Dead) return; Held = false; Home = true; Body.Show = 0; homeK = k; leave = clock; if (Left.On) { leave += .15; join.Target = 34; foreach (var p in new[] { Left, Right }) { p.Show = 0; p.Size(36, 36, 18); } } else Leave(); own.Flow(); }
@@ -108,8 +112,8 @@ sealed class Goccia
             if (leave > 0 && clock >= leave) Leave();
             foreach (var p in new[] { Left, Right }) if (p.On) { p.Ink = Math.Max(0, p.Ink - dt / .08); double side = Math.Max(-1, Math.Min(1, (p.X.X - Body.X.X) / 60)) * Math.Max(0, Body.W.X - 22); p.Go(Body.X.X + side, Body.Y.X, 700, 46); if (Math.Abs(p.Y.X - Body.Y.X) < 7) { p.On = false; Put(p, null, 0, 0); } }
         }
-        bool go = Held; double gap = Body.Y.X - Body.H.X - own.NotchBottom, near = Math.Abs(Body.X.X - own.Middle); // il collo di liquido segue la distanza dalla notch
-        neck.Target = near < own.NotchHalf + 30 && gap < 17 ? 40 : .5;
+        bool go = Held || Awake; double gap = Body.Y.X - Body.H.X - own.NotchBottom, near = Math.Abs(Body.X.X - own.Middle); // il collo di liquido segue la distanza dalla notch
+        neck.Target = Big ? Left.On ? 30 : (Home && near - Body.W.X - own.NotchHalf < 15 && gap < 15 ? 44 : .5) : near < own.NotchHalf + 30 && gap < 17 ? 40 : .5;
         foreach (var p in all) if (p.On) go |= p.Step(dt);
         var run = finger - lamp; if (run.Length > .3) { lamp += run * (1 - Math.Exp(-dt * 20)); go = true; } else lamp = finger;
         go |= NotchWindow.Settle(neck, dt, 300, 34) | NotchWindow.Settle(join, dt, 300, 34) | NotchWindow.Settle(glow, dt, 260, 30) | spread.Step(dt, 170, 24) | NotchWindow.Settle(dent, dt, 380, 30);
@@ -122,6 +126,7 @@ sealed class Goccia
     {
         if (look == null) return "senza vetro"; if (clear == null) return "nessuno sfondo letto, letture " + lens.Reads; var d = new byte[clear.PixelWidth * clear.PixelHeight * 4]; clear.CopyPixels(d, clear.PixelWidth * 4, 0); long n = 0; for (int i = 0; i < d.Length; i += 4) n += d[i] + d[i + 1] + d[i + 2]; return "luce " + n / (d.Length / 4 * 3) + ", vetro " + glassIn.ToString("0.0") + ", letture " + lens.Reads + ", cambi " + lens.Changes;
     }
+    public void Dry() { if (look == null) return; pane.Effect = null; look.Let(); clear = soft = null; }
     public Lente Lens { get { return lens; } }
     public void Finger(Point p) { if (p == finger || under == null || glow.Target == 0) return; finger = p; own.Flow(); }
 
@@ -173,18 +178,18 @@ sealed class Goccia
             double fw = p.Fit ? 2 * w - 14 : p.FaceW, fh = p.Fit ? 2 * h - 14 : p.FaceH; if (p.Fit) { p.Face.Width = Math.Max(1, fw); p.Face.Height = Math.Max(1, fh); }
             p.Face.Opacity = p.Fit ? NotchWindow.Ease_(24, 62, w) : p.Show * NotchWindow.Ease_(.5, .9, Math.Min(w / Math.Max(1, p.W.Target), h / Math.Max(1, p.H.Target))) * (p.W.Target < 30 ? 0 : 1);
             p.Face.Visibility = p.Face.Opacity > .01 ? Visibility.Visible : Visibility.Hidden;
-            double fx = p.X.X - fw / 2, fy = p.Y.X - fh / 2; if (!p.Fit) { fx = Math.Round(fx * k) / k; fy = Math.Round(fy * k) / k; } Canvas.SetLeft(p.Face, fx); Canvas.SetTop(p.Face, fy);
+            double fx = p.X.X - (p.Corner ? w : fw / 2), fy = p.Y.X - (p.Corner ? h : fh / 2); if (!p.Fit) { fx = Math.Round(fx * k) / k; fy = Math.Round(fy * k) / k; } Canvas.SetLeft(p.Face, fx); Canvas.SetTop(p.Face, fy);
             double inset = p.Fit ? 7 : 0; p.Face.Clip = new RectangleGeometry(new Rect(p.X.X - w + inset - fx, p.Y.X - h + inset - fy, Math.Max(0, 2 * (w - inset)), Math.Max(0, 2 * (h - inset))), Math.Max(3, rad - inset), Math.Max(3, rad - inset));
         }
         if (look == null) return;
         look.Set(0, pw / k, ph / k, 1 / k, Body.W.X > 24 ? 1 : .5);
-        double H = own.NotchBottom; look.Set(1, own.NotchHalf, H - oy, own.NotchRound, own.NotchFlare); look.Set(11, own.Middle - ox, Shade, -oy, Veil);
+        double H = own.NotchBottom; look.Set(1, own.NotchHalf, H - oy, own.NotchRound, own.NotchFlare); look.Set(11, Big && neck.X < 1.5 ? -9000 : own.Middle - ox, Shade, -oy, Veil); // staccata del tutto, la finestra non disegna piu' l'ombra della notch
         look.Set(2, num[0, 0], num[0, 1], num[0, 2], num[0, 3]); look.Set(3, num[1, 0], num[1, 1], num[1, 2], num[1, 3]); look.Set(5, num[2, 0], num[2, 1], num[2, 2], num[2, 3]); look.Set(12, num[0, 4], num[1, 4], num[2, 4], 0);
-        look.Set(4, 0, 0, Math.Max(.5, Math.Max(neck.X, join.X)), glassIn);
+        look.Set(13, 0, 0, Big ? 1 : 0, 0); look.Set(4, 0, 0, Math.Max(.5, Math.Max(neck.X, join.X)), glassIn);
         if (texW > 0) look.Set(10, (double)pw / texW, (double)ph / texH, (double)(px - lens.AtX) / texW, (double)(py - lens.AtY) / texH); else look.Set(10, 1, 1, 0, 0);
         look.Set(6, lamp.X - ox, lamp.Y - oy, Math.Max(0, glow.X), Math.Max(10, spread.X)); look.Set(7, 1, 0, 0, Math.Max(-1, dent.X));
         int u = under == null ? -1 : Array.IndexOf(all, under); if (u > 0) look.Set(9, num[u, 0], num[u, 2], num[u, 1], num[u, 3]); else look.Set(9, 0, 1, -900, 1);
-        look.Set(8, 0, Left.Ink, Right.Ink, NotchWindow.Ease_(.3, .9, Left.On ? Left.W.X / Math.Max(1, Left.FaceW / 2) : 0));
+        look.Set(8, 0, Left.Ink, Right.Ink, Big ? 0 : NotchWindow.Ease_(.3, .9, Left.On ? Left.W.X / Math.Max(1, Left.FaceW / 2) : 0));
     }
 }
 
@@ -198,7 +203,7 @@ partial class NotchWindow
     public double Scale { get { return PxPerDip; } }
     public Size Floor { get { return new Size(floor.Width, floor.Height); } }
     public double Middle { get { return Left + HostW / 2; } }
-    public double NotchBottom { get { return Math.Max(0, h.X); } }
+    public double NotchBottom { get { return Math.Max(0, h.X) + Sky; } }
     public double NotchHalf { get { return Math.Max(1, (w.X - 2 * Math.Min(top.X, h.X / 2)) / 2); } }
     public double NotchRound { get { return Math.Max(1, Math.Min(bottom.X, h.X / 1.35) * 1.12); } }
     public double NotchFlare { get { return Math.Max(.5, Math.Min(top.X, h.X / 2)); } }
@@ -209,13 +214,13 @@ partial class NotchWindow
     {
         if (stage != null) return; double k = PxPerDip; var s = Grab.Screen;
         floor = new Canvas { Width = s.Width / k, Height = s.Height / k };
-        stage = Glass(new Rect(0, 0, s.Width / k, s.Height / k)); stage.IsHitTestVisible = true; stage.Title = "Droplet: gocce"; stage.Content = floor; stage.UseLayoutRounding = true;
+        stage = Glass(new Rect(0, 0, s.Width / k, s.Height / k)); stage.IsHitTestVisible = true; stage.Title = Lang.T("Droplet: gocce", "Droplet: drops"); stage.Content = floor; stage.UseLayoutRounding = true;
         stage.FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); stage.Foreground = Brushes.White; TextOptions.SetTextRenderingMode(stage, TextRenderingMode.Grayscale);
         stage.Deactivated += delegate { var g = keyed; if (g == null) return; keyed = null; if (testDir != null) { string app, id; Front.Describe(Native.GetForegroundWindow(), out app, out id); Trace_("persa la tastiera, ora davanti: " + app + " " + ClassOf(Native.GetForegroundWindow())); } if (keyLost != null) keyLost(); };
         stage.Show(); stageHwnd = new WindowInteropHelper(stage).Handle; Native.SetWindowLong(stageHwnd, -20, Native.GetWindowLong(stageHwnd, -20) | 0x08000000 | 0x80 | 0x20);
         eye.Tick += delegate { Eye(); };
     }
-    Action keyLost;
+    Action keyLost; static readonly Action Nobody = delegate { };
     // Un programma che sta anche lui sempre in primo piano puo' passarle davanti quando lo si clicca
     void Raise() { SetWindowPos(hwnd, new IntPtr(-1), 0, 0, 0, 0, 0x13); SetWindowPos(stageHwnd, hwnd, 0, 0, 0, 0, 0x13); }
 
@@ -255,10 +260,10 @@ partial class NotchWindow
             if (!g.Dead) go |= g.Step(dt);
             if (!g.Dead) { g.Draw(); continue; }
             // Rientrata: la notch la beve con un piccolo sussulto
-            gocce.Remove(g); floor.Children.Remove(g.Layer); if (g.Lens != null) lenses.Push(g.Lens); if (keyed == g) keyed = null;
+            gocce.Remove(g); floor.Children.Remove(g.Layer); g.Dry(); if (g.Lens != null) { g.Lens.Ready = Nobody; lenses.Push(g.Lens); } if (keyed == g) keyed = null;
             if (h.X > 20 && !open) { w.V += 190; h.V += 90; Wake(); } if (g.Gone != null) g.Gone();
         }
-        if (gocce.Count == 0) { eye.Stop(); Solid(false); stage.Visibility = Visibility.Hidden; HideFromCapture(); }
+        KeepStage();
         return go && gocce.Count > 0;
     }
 

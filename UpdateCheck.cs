@@ -67,12 +67,20 @@ partial class NotchWindow
         newer = r; RefreshSettings(); if (prefs["versione.ignorata"] == r.Number) return;
         while (!Calm_ && newer == r) await Task.Delay(3000); if (newer == r && UpdatesOn) Offer(); // mai sopra un gioco o mentre stai usando la notch
     }
+    // Chiesto dalle impostazioni: si guarda adesso e lo si dice li'
+    string checkSaid = "";
+    async void CheckNow()
+    {
+        checkSaid = Lang.T(", controllo…", ", checking…"); RefreshSettings(); Release r = null; bool ok = true; try { r = await Release.Latest(); } catch { ok = false; }
+        if (ok) { lastCheck = DateTime.Now; newer = r != null && Release.Parse(r.Number) > Release.Parse(Version) ? r : null; }
+        checkSaid = !ok ? Lang.T(", niente rete", ", no connection") : newer == null ? Lang.T(", è l'ultima", ", it's the latest") : ""; RefreshSettings();
+    }
     bool Calm_ { get { return !open && !fullscreen && !capturing && !Recording && countdown == 0 && !Tall && !tourWait && flight == null && !ShotOn && !HudOn && tour_ == null && beside == null && !KeyWaiting; } }
 
     void Offer()
     {
         if (newer == null || touring || tourWait || capturing || Recording || countdown > 0) return; if (chatting) StopChat(false); if (searching) StopSearch(false);
-        var r = newer; OfferSay("È uscita Droplet " + r.Number, "Hai la " + Version + ". Chiave e impostazioni restano.", "Installa", "Ignora", delegate { Fetch(r); }, delegate { prefs["versione.ignorata"] = r.Number; CloseOffer(); });
+        var r = newer; OfferSay(Lang.T("È uscita Droplet ", "Droplet ") + r.Number, Lang.T("Hai la ", "You have ") + Version + Lang.T(". Chiave e impostazioni restano.", ". Your key and settings stay."), Lang.T("Installa", "Install"), Lang.T("Ignora", "Ignore"), delegate { Fetch(r); }, delegate { prefs["versione.ignorata"] = r.Number; CloseOffer(); });
         offeredAt = DateTime.Now; LeaveOffer(offeredAt);
     }
     // Se non rispondi si ritira da sola: lo richiede il giorno dopo, e intanto si trova nelle impostazioni
@@ -89,7 +97,7 @@ partial class NotchWindow
         var g = F<Grid>("Tour"); g.Height = Math.Max(TourH, NewsH); if (fresh_) g.Children.Clear(); var face = new Grid { Height = telling ? NewsH : OfferH, VerticalAlignment = VerticalAlignment.Top }; face.Children.Add(new System.Windows.Shapes.Path { Data = Icon("Logo"), Stretch = Stretch.Uniform, Width = 34, Height = 34, Fill = new SolidColorBrush(Lagoon), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(16, (OfferH - 34) / 2, 0, 0) });
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(66, 24, 12, 0) }; words.Children.Add(new TextBlock { Text = title, FontFamily = (FontFamily)host.FindResource("Display"), FontSize = 18, FontWeight = FontWeights.SemiBold }); tourText = new TextBlock { Text = text, FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(0xC7, 0xC7, 0xCC)), Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis }; words.Children.Add(tourText); face.Children.Add(words); if (more != null) face.Children.Add(more);
         var old = tourFace; tourFace = face; g.Children.Add(face); if (!fresh_ && old != null) { Sink(old, 90, delegate { g.Children.Remove(old); }); Arrive(face, 190, 80); }
-        ((TextBlock)tourGo.Content).Text = yes; ((TextBlock)tourSkip.Content).Text = no; Lit(tourGo, yes != "Un attimo…", false); Lit(tourSkip, false, false); if (!fresh_) return;
+        ((TextBlock)tourGo.Content).Text = yes; ((TextBlock)tourSkip.Content).Text = no; Lit(tourGo, yes != Lang.T("Un attimo…", "One moment…"), false); Lit(tourSkip, false, false); if (!fresh_) return;
         g.Visibility = Visibility.Visible; g.IsHitTestVisible = true; Fade(g, 1, 180, 10); if (open) Retarget(); else SetOpen(true); var o = F<Grid>("Open"); o.IsHitTestVisible = false; Fade(o, 0, 80, 0);
     }
 
@@ -99,22 +107,22 @@ partial class NotchWindow
     async void Fetch(Release r)
     {
         if (fetching) return; if (install == null && !Installed) { CloseOffer(); try { launch("https://github.com/paninogamer54/Droplet/releases/latest", ""); } catch { } return; }
-        fetching = true; bool stopped = false; OfferSay("Scarico Droplet " + r.Number, "0%", "Un attimo…", "Annulla", delegate { }, delegate { stopped = true; CloseOffer(); }); string why = null; var to = r.Place;
+        fetching = true; bool stopped = false; OfferSay(Lang.T("Scarico Droplet ", "Downloading Droplet ") + r.Number, "0%", Lang.T("Un attimo…", "One moment…"), Lang.T("Annulla", "Cancel"), delegate { }, delegate { stopped = true; CloseOffer(); }); string why = null; var to = r.Place;
         try
         {
             await r.Download(to, delegate(double p) { if (stopped) throw new OperationCanceledException(); Dispatcher.BeginInvoke(new Action(delegate { if (offering && fetching) tourText.Text = Math.Round(p * 100) + "%"; })); });
             if (!stopped)
             {
-                OfferSay("Installo Droplet " + r.Number, "Mi chiudo e torno subito.", "Un attimo…", "Chiudi", delegate { }, CloseOffer);
+                OfferSay(Lang.T("Installo Droplet ", "Installing Droplet ") + r.Number, Lang.T("Mi chiudo e torno subito.", "I'll close and be right back."), Lang.T("Un attimo…", "One moment…"), Lang.T("Chiudi", "Close"), delegate { }, CloseOffer);
                 using (File.Open(to, FileMode.Open, FileAccess.Read, FileShare.Read)) // da qui in poi nessuno puo' cambiarlo
                 {
                     if (!r.Same(to)) throw new InvalidDataException(); if (install != null) install(to); else launch("msiexec.exe", "/i \"" + to + "\" /passive");
                     await Task.Delay(install != null ? 300 : 60000); // di solito l'installer ci chiude molto prima
                 }
-                if (install == null) why = "L'installazione non è finita.";
+                if (install == null) why = Lang.T("L'installazione non è finita.", "The installation didn't finish.");
             }
         }
-        catch (OperationCanceledException) { } catch (InvalidDataException) { why = "Il file non è quello pubblicato: l'ho buttato."; } catch { why = "Non riesco a scaricarla. C'è internet?"; }
-        fetching = false; if (why != null && offering) { OfferSay("Aggiornamento non riuscito", why, "Riprova", "Chiudi", delegate { Fetch(r); }, CloseOffer); offeredAt = DateTime.Now; LeaveOffer(offeredAt); }
+        catch (OperationCanceledException) { } catch (InvalidDataException) { why = Lang.T("Il file non è quello pubblicato: l'ho buttato.", "This isn't the file that was published: I threw it away."); } catch { why = Lang.T("Non riesco a scaricarla. C'è internet?", "Can't download it. Is the internet on?"); }
+        fetching = false; if (why != null && offering) { OfferSay(Lang.T("Aggiornamento non riuscito", "Update failed"), why, Lang.T("Riprova", "Try again"), Lang.T("Chiudi", "Close"), delegate { Fetch(r); }, CloseOffer); offeredAt = DateTime.Now; LeaveOffer(offeredAt); }
     }
 }

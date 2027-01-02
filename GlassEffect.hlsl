@@ -14,6 +14,7 @@ float4 Sotto : register(c9);      // il pulsante che si sta toccando: centro e m
 float4 Lastra : register(c10);    // dove sta, nello sfondo letto, quello che c'e' dietro: scala e spostamento
 float4 Posto : register(c11);     // dove sta la notch rispetto al centro, quanto sono scure le gocce, dov'e' il bordo dello schermo, quanto velare cio' che sta dietro
 float4 Raggi : register(c12);     // gli angoli delle tre gocce
+float4 Volo : register(c13);      // staccata dal bordo (1) e dov'e' il suo lato alto; una finestra, che e' vetro anche di fianco alla notch (1)
 float4 Luce : register(c4);       // quanto vetro, da dove comincia, quanto si attira la goccia, quanto sono vetro le gocce
 
 float box(float2 p, float2 b, float r)
@@ -24,7 +25,7 @@ float box(float2 p, float2 b, float r)
 float melt(float a, float b, float k) { float h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; }
 float scene(float2 p)
 {
-    float a = box(p - float2(Posto.x, (Forma.y - 1000) * .5), float2(Forma.x, (Forma.y + 1000) * .5), Forma.z);
+    float top = Volo.x > 0 ? Volo.y : -1000, a = box(p - float2(Posto.x, (Forma.y + top) * .5), float2(Forma.x, (Forma.y - top) * .5), Forma.z);
     float2 f = (p - Tocco.xy) / 46; float dent = Colore.w * exp(-dot(f, f)) * step(abs(p.x - Sotto.x), Sotto.y + 4) * step(abs(p.y - Sotto.z), Sotto.w + 4);
     a = melt(a, box(p - GocciaA.xy, GocciaA.zw, Raggi.x) + dent, Luce.z);
     a = melt(a, box(p - GocciaC.xy, GocciaC.zw, Raggi.z) + dent, Luce.z);
@@ -44,7 +45,7 @@ float4 main(float2 uv : TEXCOORD) : COLOR
     float inside = saturate(.5 - d / Area.z);
 
     // Da nero a vetro; le gocce staccate sono tutte di vetro
-    float low = saturate((p.y - Forma.y) / 8);
+    float low = saturate(max((p.y - Forma.y) / 8, Volo.z * (abs(p.x - Posto.x) - Forma.x) / 14));
     float g = lerp(Luce.x * smoothstep(Luce.y, Forma.y - 6, p.y), Luce.w, low);
     float band = lerp(32, lerp(18, 25, Colore.x), low), free = low * Colore.x; // le gocce libere sono piu' spesse: il bordo piega di piu'
 
@@ -82,6 +83,6 @@ float4 main(float2 uv : TEXCOORD) : COLOR
     c += (frac(sin(dot(uv, float2(12.9898, 78.233)) * 437.5) * 437.58) - .5) / 255; // niente gradini nel buio
 
     float s = saturate(1 - scene(p - float2(0, 7)) / 34);
-    float shade = s * s * .2 * Area.w;
+    float shade = s * s * .2 * Area.w * lerp(1, saturate((p.x - Posto.x - Forma.x) / 14), Volo.z); // l'ombra della notch non e' affar suo
     return float4(saturate(c) * inside, inside + (1 - inside) * shade);
 }

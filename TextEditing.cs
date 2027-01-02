@@ -14,14 +14,14 @@ partial class NotchWindow
     class Job { public string Name, Doing, How; public bool Copy; }
     static readonly Job[] Jobs =
     {
-        new Job { Name = "Correggi", Doing = "Correggo…", How = "Correggi ortografia, grammatica e punteggiatura. Non cambiare lo stile né il significato, e non aggiungere nulla." },
-        new Job { Name = "Traduci", Doing = "Traduco…" },
-        new Job { Name = "Riassumi", Doing = "Riassumo…", How = "Riassumi il testo in poche frasi chiare, nella sua stessa lingua.", Copy = true }
+        new Job { Name = Lang.T("Correggi", "Fix"), Doing = Lang.T("Correggo…", "Fixing…"), How = Lang.T("Correggi ortografia, grammatica e punteggiatura. Non cambiare lo stile né il significato, e non aggiungere nulla.", "Fix spelling, grammar and punctuation. Don't change the style or the meaning, and don't add anything.") },
+        new Job { Name = Lang.T("Traduci", "Translate"), Doing = Lang.T("Traduco…", "Translating…") },
+        new Job { Name = Lang.T("Riassumi", "Summarize"), Doing = Lang.T("Riassumo…", "Summarizing…"), How = Lang.T("Riassumi il testo in poche frasi chiare, nella sua stessa lingua.", "Summarize the text in a few clear sentences, in its own language."), Copy = true }
     };
     static readonly string[] Tongues =
     {
-        "Inglese", "Italiano", "Spagnolo", "Francese", "Tedesco", "Portoghese", "Portoghese brasiliano", "Russo", "Ucraino", "Cinese", "Cinese tradizionale", "Giapponese", "Coreano", "Arabo", "Hindi", "Turco", "Polacco", "Olandese", "Rumeno", "Greco",
-        "Albanese", "Armeno", "Azero", "Basco", "Bengalese", "Bielorusso", "Bosniaco", "Bulgaro", "Catalano", "Ceco", "Croato", "Danese", "Ebraico", "Esperanto", "Estone", "Filippino", "Finlandese", "Gallese", "Georgiano", "Indonesiano", "Irlandese", "Islandese", "Kazako", "Latino", "Lettone", "Lituano", "Macedone", "Malese", "Maltese", "Mongolo", "Norvegese", "Persiano", "Punjabi", "Serbo", "Slovacco", "Sloveno", "Svedese", "Swahili", "Tamil", "Thailandese", "Ungherese", "Urdu", "Vietnamita"
+        Lang.T("Inglese", "English"), Lang.T("Italiano", "Italian"), Lang.T("Spagnolo", "Spanish"), Lang.T("Francese", "French"), Lang.T("Tedesco", "German"), Lang.T("Portoghese", "Portuguese"), Lang.T("Portoghese brasiliano", "Brazilian Portuguese"), Lang.T("Russo", "Russian"), Lang.T("Ucraino", "Ukrainian"), Lang.T("Cinese", "Chinese"), Lang.T("Cinese tradizionale", "Traditional Chinese"), Lang.T("Giapponese", "Japanese"), Lang.T("Coreano", "Korean"), Lang.T("Arabo", "Arabic"), "Hindi", Lang.T("Turco", "Turkish"), Lang.T("Polacco", "Polish"), Lang.T("Olandese", "Dutch"), Lang.T("Rumeno", "Romanian"), Lang.T("Greco", "Greek"),
+        Lang.T("Albanese", "Albanian"), Lang.T("Armeno", "Armenian"), Lang.T("Azero", "Azerbaijani"), Lang.T("Basco", "Basque"), Lang.T("Bengalese", "Bengali"), Lang.T("Bielorusso", "Belarusian"), Lang.T("Bosniaco", "Bosnian"), Lang.T("Bulgaro", "Bulgarian"), Lang.T("Catalano", "Catalan"), Lang.T("Ceco", "Czech"), Lang.T("Croato", "Croatian"), Lang.T("Danese", "Danish"), Lang.T("Ebraico", "Hebrew"), "Esperanto", Lang.T("Estone", "Estonian"), "Filippino", Lang.T("Finlandese", "Finnish"), Lang.T("Gallese", "Welsh"), Lang.T("Georgiano", "Georgian"), Lang.T("Indonesiano", "Indonesian"), Lang.T("Irlandese", "Irish"), Lang.T("Islandese", "Icelandic"), Lang.T("Kazako", "Kazakh"), Lang.T("Latino", "Latin"), Lang.T("Lettone", "Latvian"), Lang.T("Lituano", "Lithuanian"), Lang.T("Macedone", "Macedonian"), Lang.T("Malese", "Malay"), Lang.T("Maltese", "Maltese"), Lang.T("Mongolo", "Mongolian"), Lang.T("Norvegese", "Norwegian"), Lang.T("Persiano", "Persian"), "Punjabi", Lang.T("Serbo", "Serbian"), Lang.T("Slovacco", "Slovak"), Lang.T("Sloveno", "Slovenian"), Lang.T("Svedese", "Swedish"), "Swahili", "Tamil", Lang.T("Thailandese", "Thai"), Lang.T("Ungherese", "Hungarian"), "Urdu", Lang.T("Vietnamita", "Vietnamese")
     };
     bool passLang; int langAt; readonly List<string> langs = new List<string>();
     const int MaxPassage = 20000;
@@ -34,8 +34,6 @@ partial class NotchWindow
         var p = prefs["scorciatoia.testi"]; twice.Set(hwnd, p == null || p == "doppio");
         editKey.Set(99); if (p != null && p.StartsWith("Ctrl+")) editKey.Load(p);
     }
-    void NextEditKey() { var p = prefs["scorciatoia.testi"]; prefs["scorciatoia.testi"] = p == null || p == "doppio" ? "Ctrl+Alt+R" : p == "no" ? "doppio" : "no"; LoadEditKey(); }
-    string EditKeyLabel { get { var p = prefs["scorciatoia.testi"]; return p == null || p == "doppio" ? "Ctrl due volte" : editKey.Label(p); } }
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
 
     string passage, passResult, passError, passDoing, passDraft; // passage: il testo selezionato, null = chat normale
@@ -50,12 +48,12 @@ partial class NotchWindow
         for (int i = 0; i < Jobs.Length; i++)
         {
             var job = Jobs[i]; int n = i; var b = DropButton(job.Name); b.Width = 140; b.Margin = new Thickness(i == 0 ? 0 : 8, 0, 0, 0);
-            b.Click += delegate { passAt = n; if (passResult == null) Learned(passApp, n); if (job.Name == "Traduci") Languages(true); else RunEdit(job); };
+            b.Click += delegate { passAt = n; if (passResult == null) Learned(passApp, n); if (job.Name == Lang.T("Traduci", "Translate")) Languages(true); else RunEdit(job); };
             b.MouseEnter += delegate { if (passing == null) { passAt = n; DrawEdit(); } };
             passJobs.Add(b); F<StackPanel>("PassJobs").Children.Add(b);
         }
-        passPut = DropButton("Sostituisci"); passPut.Click += delegate { PutPassage(); };
-        passTake = DropButton("Copia"); passTake.Click += delegate { TakePassage(); };
+        passPut = DropButton(Lang.T("Sostituisci", "Replace")); passPut.Click += delegate { PutPassage(); };
+        passTake = DropButton(Lang.T("Copia", "Copy")); passTake.Click += delegate { TakePassage(); };
         F<StackPanel>("PassEnd").Children.Add(passPut); F<StackPanel>("PassEnd").Children.Add(passTake);
         F<ScrollViewer>("PassScroll").ScrollChanged += delegate(object s, ScrollChangedEventArgs e) { var v = (ScrollViewer)s; bool more = v.ScrollableHeight - v.VerticalOffset > 2; if (more != (v.OpacityMask != null)) v.OpacityMask = more ? below : null; };
         F<ScrollViewer>("PassScroll").PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e) { e.Handled = true; var v = (ScrollViewer)s; v.ScrollToVerticalOffset(v.VerticalOffset - e.Delta * .5); };
@@ -128,7 +126,7 @@ partial class NotchWindow
         for (int i = 0; i < langs.Count; i++)
         {
             int n = i; var name = langs[i]; var b = Row(32, 11); b.Width = own ? 436 : 145;
-            b.Child = new TextBlock { Text = own ? "Traduci in “" + name + "”" : name, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(11, 0, 6, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            b.Child = new TextBlock { Text = own ? Lang.T("Traduci in “", "Translate into “") + name + "”" : name, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(11, 0, 6, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             b.MouseEnter += delegate { langAt = n; LightLang(false); };
             b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; Translate(name); };
             list.Children.Add(b);
@@ -149,7 +147,7 @@ partial class NotchWindow
     {
         var used = new List<string>((prefs["testi.lingue"] ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries)); used.Remove(to); used.Insert(0, to); if (used.Count > 3) used.RemoveRange(3, used.Count - 3);
         prefs["testi.lingue"] = string.Join("|", used.ToArray()); passLang = false;
-        RunEdit(new Job { Doing = "Traduco in " + to.ToLower() + "…", How = "Traduci il testo in questa lingua: " + to + ". Deve suonare naturale per chi la parla, con lo stesso tono dell'originale." });
+        RunEdit(new Job { Doing = Lang.T("Traduco in ", "Translating into ") + to.ToLower() + "…", How = Lang.T("Traduci il testo in questa lingua: ", "Translate the text into this language: ") + to + Lang.T(". Deve suonare naturale per chi la parla, con lo stesso tono dell'originale.", ". It must sound natural to its speakers, with the same tone as the original.") });
     }
     bool LangKeys(KeyEventArgs e)
     {
@@ -197,7 +195,7 @@ partial class NotchWindow
                         try
                         {
                             var d = Clipboard.GetDataObject();
-                            if (d != null && Private(d)) why = "È un testo protetto";
+                            if (d != null && Private(d)) why = Lang.T("È un testo protetto", "That's protected text");
                             else if (d != null && d.GetDataPresent(DataFormats.UnicodeText)) text = d.GetData(DataFormats.UnicodeText) as string;
                             break;
                         }
@@ -208,8 +206,8 @@ partial class NotchWindow
             }
         }
         finally { grabbing = false; }
-        if (text != null && Service.LooksLikeKey(text)) { text = null; why = "È una chiave: non la mando"; }
-        if (text != null && text.Length > MaxPassage) { text = null; why = "Troppo lungo: selezionane meno"; }
+        if (text != null && Service.LooksLikeKey(text)) { text = null; why = Lang.T("È una chiave: non la mando", "That's a key: I won't send it"); }
+        if (text != null && text.Length > MaxPassage) { text = null; why = Lang.T("Troppo lungo: selezionane meno", "Too long: select less"); }
         if (string.IsNullOrWhiteSpace(text))
         {
             if (why != null) { EndHint(); Fail(why); } else if (!hintSaid) SayHint();
@@ -283,25 +281,25 @@ partial class NotchWindow
         {
             result = await Task.Run(async delegate
             {
-                if (s.Local && !await ai.Awake(s, me.Token)) throw new AiError(s.Name + " non risponde: aprilo e riprova");
+                if (s.Local && !await ai.Awake(s, me.Token)) throw new AiError(s.Name + Lang.T(" non risponde: aprilo e riprova", " isn't responding: open it and try again"));
                 return await ai.Edit(s, m, source, job.How, me.Token);
             });
         }
         catch (OperationCanceledException) { }
         catch (AiError e) { error = e.Message; }
-        catch (Exception) { error = "Qualcosa è andato storto, riprova"; }
+        catch (Exception) { error = Lang.T("Qualcosa è andato storto, riprova", "Something went wrong, try again"); }
         if (passing != me) return; // chiusa o annullata nel frattempo
         passing = null; passError = error;
         if (result != null) { passResult = result; passCopy = job.Copy || passCopy; F<ScrollViewer>("PassScroll").ScrollToTop(); }
         RefreshAi(); Retarget();
-        if (result != null) { var p = F<ScrollViewer>("PassScroll"); p.BeginAnimation(OpacityProperty, null); p.Opacity = 1; }
+        if (result != null) { var p = F<ScrollViewer>("PassScroll"); p.BeginAnimation(OpacityProperty, null); p.Opacity = 1; var t = F<TextBlock>("PassText"); t.UpdateLayout(); Unveil(t, Math.Max(60, t.ActualWidth), Math.Min(236, t.ActualHeight)); }
     }
 
     // Se ci mette tanto lo si dice, insieme a come fermarla
     async void Patience(CancellationTokenSource me)
     {
         await Task.Delay(9000);
-        if (passing == me) { passDoing = "Ci sta mettendo un po'… Esc la ferma"; ChatGhost(); }
+        if (passing == me) { passDoing = Lang.T("Ci sta mettendo un po'… Esc la ferma", "Taking a while… Esc stops it"); ChatGhost(); }
         else if (asking == me && passage == null) { slowAnswer = true; ChatGhost(); }
     }
     bool slowAnswer;
@@ -317,7 +315,7 @@ partial class NotchWindow
     {
         bool ok = testDir != null && part != "14" || PutClip(new Clip { Text = t });
         if (ok && testDir == null) { ownCopy = 0; ClipboardChanged(); } // questo si', si ritrova negli appunti
-        if (ok) Notice(null, "Copiato", "PenIcon"); else Fail("Appunti occupati, riprova");
+        if (ok) Notice(null, Lang.T("Copiato", "Copied"), "PenIcon"); else Fail(Lang.T("Appunti occupati, riprova", "Clipboard busy, try again"));
     }
 
     string passSteps = ""; // per le prove: cosa e' successo rimettendo il testo
@@ -332,17 +330,18 @@ partial class NotchWindow
     }
     async Task PasteInto(string text, IntPtr from)
     {
-        if (testDir != null && part != "14" && part != "26") { Notice(null, "Sostituito", "PenIcon"); return; }
+        if (testDir != null && part != "14" && part != "26") { Notice(null, Lang.T("Sostituito", "Replaced"), "PenIcon"); return; }
         grabbing = true;
         try
         {
             int tries = 0; for (; tries < 40 && Native.GetForegroundWindow() != from; tries++) await Task.Delay(25);
             bool there = Native.GetForegroundWindow() == from; passSteps = "tornata dopo " + tries + ": " + there; var old = there ? Keep() : null;
-            if (!PutClip(new Clip { Text = text })) { Fail("Appunti occupati, riprova"); return; }
-            if (!there) { Notice(null, "Copiato, incollalo tu", "PenIcon"); return; }
+            if (!there) EndGlow(false);
+            if (!PutClip(new Clip { Text = text })) { EndGlow(false); Fail(Lang.T("Appunti occupati, riprova", "Clipboard busy, try again")); return; }
+            if (!there) { Notice(null, Lang.T("Copiato, incollalo tu", "Copied, paste it yourself"), "PenIcon"); return; }
             var mine = ownCopy; await Task.Delay(60);
-            Press(0x56);
-            Notice(null, "Sostituito", "PenIcon");
+            Press(0x56); LandGlow(text);
+            Notice(null, Lang.T("Sostituito", "Replaced"), "PenIcon");
             await Task.Delay(1000); // le app lente leggono gli appunti con calma
             if (GetClipboardSequenceNumber() == mine) { Restore(old); await Task.Delay(80); }
         }
@@ -365,8 +364,8 @@ partial class NotchWindow
     void EnterEdit(string text)
     {
         if (passing != null) return;
-        if (text.Length > 0) RunEdit(new Job { Doing = "Ci penso…", How = text });
-        else if (passResult == null) { if (Jobs[passAt].Name == "Traduci") Languages(true); else RunEdit(Jobs[passAt]); }
+        if (text.Length > 0) RunEdit(new Job { Doing = Lang.T("Ci penso…", "Thinking…"), How = text });
+        else if (passResult == null) { if (Jobs[passAt].Name == Lang.T("Traduci", "Translate")) Languages(true); else RunEdit(Jobs[passAt]); }
         else if (passCopy) TakePassage(); else PutPassage();
     }
 }

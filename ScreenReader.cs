@@ -36,7 +36,60 @@ static class Occhi
 
     // ---------- Dov'e' il testo selezionato ----------
 
-    public static Task<Rect> Selection(IntPtr window, int ms) { return Apart(delegate { return Selected(window); }, ms, Rect.Empty); }
+    public static Task<Rect> Selection(IntPtr window, int ms) { Lines = new List<Rect>(); held = null; return Apart(delegate { return Selected(window); }, ms, Rect.Empty); }
+    public static volatile List<Rect> Lines = new List<Rect>(); static TextPatternRange held; // le righe della selezione, in pixel, e la selezione stessa: resta valida anche se la pagina scorre
+    static List<Rect> Rows(TextPatternRange r)
+    {
+        var l = new List<Rect>(); foreach (var x in r.GetBoundingRectangles())
+        {
+            if (x.Width <= 0 || x.Height <= 0) continue; int n = l.Count - 1; // i pezzi di una stessa riga diventano uno
+            if (n >= 0 && Math.Min(l[n].Bottom, x.Bottom) - Math.Max(l[n].Top, x.Top) > .6 * Math.Min(l[n].Height, x.Height)) l[n] = Rect.Union(l[n], x); else l.Add(x);
+        }
+        return l;
+    }
+    public static Task<List<Rect>> Again(int ms) { return Apart<List<Rect>>(delegate { var r = held; return r == null ? null : Rows(r); }, ms, null); }
+    // Dove sta il testo appena incollato: finisce al cursore. Se li' c'e' scritto altro non si indovina
+    public static Task<List<Rect>> Landed(string text, int ms)
+    {
+        return Apart<List<Rect>>(delegate
+        {
+            var want = Bare(text); if (want.Length == 0) return null; var e = AutomationElement.FocusedElement;
+            for (int i = 0; i < 4 && e != null; i++, e = TreeWalker.ControlViewWalker.GetParent(e))
+            {
+                object o; if (!e.TryGetCurrentPattern(TextPattern.Pattern, out o)) continue; var s = ((TextPattern)o).GetSelection(); if (s.Length == 0) continue;
+                foreach (int len in new[] { text.Trim().Replace("\r\n", "\n").Length, text.Trim().Length, text.Length })
+                {
+                    var r = s[0].Clone(); r.MoveEndpointByRange(TextPatternRangeEndpoint.Start, r, TextPatternRangeEndpoint.End); r.MoveEndpointByUnit(TextPatternRangeEndpoint.Start, TextUnit.Character, -len);
+                    var got = Bare(r.GetText(want.Length * 2 + 200)); int same = 0; while (same < Math.Min(got.Length, want.Length) && got[got.Length - 1 - same] == want[want.Length - 1 - same]) same++;
+                    if (same >= want.Length * .9) return Rows(r);
+                }
+            }
+            return null;
+        }, ms, null);
+    }
+    static string Bare(string t) { var b = new System.Text.StringBuilder(); foreach (var c in t) if (!char.IsWhiteSpace(c) && c != '\u200B' && c != '\uFFFC') b.Append(c); return b.ToString(); }
+    // Un browser appena aperto non sa ancora dire dove sta il testo: si sveglia alla prima domanda. Si insiste un poco, chiedendo alla pagina e non a chi ha la tastiera, che intanto siamo noi
+    public static Task<Rect> InPage(IntPtr window, int ms)
+    {
+        return Apart(delegate
+        {
+            if (!Browser(window)) return Rect.Empty; var until = DateTime.UtcNow.AddMilliseconds(ms - 200);
+            while (DateTime.UtcNow < until)
+            {
+                try
+                {
+                    foreach (AutomationElement d in AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document)))
+                    {
+                        object o; if (d.Current.IsOffscreen || !d.TryGetCurrentPattern(TextPattern.Pattern, out o)) continue; var s = ((TextPattern)o).GetSelection(); if (s.Length == 0) continue;
+                        var rows = Rows(s[0]); var all = Rect.Empty; foreach (var r in rows) all.Union(r); if (!all.IsEmpty && all.Width > 3) { held = s[0]; Lines = rows; return all; }
+                    }
+                }
+                catch { }
+                Thread.Sleep(90);
+            }
+            return Rect.Empty;
+        }, ms, Rect.Empty);
+    }
     static Rect Selected(IntPtr window)
     {
         try
@@ -46,8 +99,8 @@ static class Occhi
             {
                 object o; if (!e.TryGetCurrentPattern(TextPattern.Pattern, out o)) continue;
                 var s = ((TextPattern)o).GetSelection(); if (s.Length == 0) continue; var all = Rect.Empty;
-                foreach (var r in s[0].GetBoundingRectangles()) if (r.Width > 0 && r.Height > 0) all.Union(r);
-                if (!all.IsEmpty) return all;
+                var rows = Rows(s[0]); foreach (var r in rows) all.Union(r);
+                if (!all.IsEmpty) { held = s[0]; Lines = rows; return all; }
             }
         }
         catch { }

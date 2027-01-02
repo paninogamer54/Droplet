@@ -105,16 +105,16 @@ class Ai
         HttpResponseMessage r; string text;
         using (var limit = CancellationTokenSource.CreateLinkedTokenSource(stop))
         try { limit.CancelAfter(s.Local ? 300000 : body == null ? 20000 : Patience); r = await http.SendAsync(m, limit.Token).ConfigureAwait(false); text = await r.Content.ReadAsStringAsync().ConfigureAwait(false); }
-        catch (OperationCanceledException) { if (stop.IsCancellationRequested) throw; throw new AiError(s.Name + " non ha risposto in tempo, riprova o cambia modello"); }
-        catch (HttpRequestException) { throw new AiError(s.Local ? s.Name + " non risponde" : "Non riesco a collegarmi a " + s.Name); }
+        catch (OperationCanceledException) { if (stop.IsCancellationRequested) throw; throw new AiError(s.Name + Lang.T(" non ha risposto in tempo, riprova o cambia modello", " didn't answer in time, try again or switch model")); }
+        catch (HttpRequestException) { throw new AiError(s.Local ? s.Name + Lang.T(" non risponde", " isn't responding") : Lang.T("Non riesco a collegarmi a ", "Can't connect to ") + s.Name); }
         object o = null; try { o = Json.DeserializeObject(text); } catch { }
         if (r.IsSuccessStatusCode) return o;
         int c = (int)r.StatusCode; string why = Str(At(o, "error", "message")) ?? Str(At(o, "error")) ?? Str(At(o, 0, "error", "message")) ?? "";
-        if (c == 401 || c == 403 || why.IndexOf("API key not valid", StringComparison.OrdinalIgnoreCase) >= 0) throw new AiError("Chiave di " + s.Name + " non valida");
-        if (why.IndexOf("credit balance", StringComparison.OrdinalIgnoreCase) >= 0 || c == 402) throw new AiError("Credito di " + s.Name + " finito");
-        if (c == 429) throw new AiError(s.Name + ": limite raggiunto o credito finito, riprova più tardi");
-        if (c >= 500) throw new Busy(s.Name + " è sovraccarico in questo momento, riprova tra poco o cambia modello");
-        throw new AiError(s.Name + ": " + (why.Length > 160 ? why.Substring(0, 160) + "…" : why.Length > 0 ? why : "errore " + c));
+        if (c == 401 || c == 403 || why.IndexOf("API key not valid", StringComparison.OrdinalIgnoreCase) >= 0) throw new AiError(Lang.T("Chiave di ", "The ") + s.Name + Lang.T(" non valida", " key isn't valid"));
+        if (why.IndexOf("credit balance", StringComparison.OrdinalIgnoreCase) >= 0 || c == 402) throw new AiError(Lang.T("Credito di ", "Your ") + s.Name + Lang.T(" finito", " credit has run out"));
+        if (c == 429) throw new AiError(s.Name + Lang.T(": limite raggiunto o credito finito, riprova più tardi", ": limit reached or out of credit, try again later"));
+        if (c >= 500) throw new Busy(s.Name + Lang.T(" è sovraccarico in questo momento, riprova tra poco o cambia modello", " is overloaded right now, try again soon or switch model"));
+        throw new AiError(s.Name + ": " + (why.Length > 160 ? why.Substring(0, 160) + "…" : why.Length > 0 ? why : Lang.T("errore ", "error ") + c));
     }
 
     public static object At(object o, params object[] path)
@@ -188,7 +188,7 @@ class Ai
     public async Task<Turn> Ask(Service s, string model, List<Turn> before, string question, CancellationToken stop, string guide = null, Shot_ shot = null, Kit kit = null)
     {
         guide = guide ?? Guide;
-        if (kit != null) { if (before.Count == 0 || today == null) today = DateTime.Now.ToString("dddd d MMMM yyyy", new System.Globalization.CultureInfo("it-IT")); guide += Hands + today + "."; }
+        if (kit != null) { if (before.Count == 0 || today == null) today = DateTime.Now.ToString("dddd d MMMM yyyy", Lang.Culture); guide += Hands + today + "." + (Lang.En ? " The app is in English: unless the user writes in another language, reply in English, and write in English every title, name, label and meaning you pass to the tools." : ""); }
         var talk = new List<object>(); if (!s.Claude) talk.Add(Obj("role", "system", "content", guide));
         bool seen = shot != null; int start = 0;
         foreach (var t in before)
@@ -229,7 +229,7 @@ class Ai
                 {
                     bool eyes = Regex.IsMatch(e.Message, "image|vision|multimodal|must be a string|mmproj", RegexOptions.IgnoreCase);
                     if (eyes && !blind && outs != null && outs.Exists(delegate(Esito x) { return x.Pics != null; })) { blind = words = true; }
-                    else if (eyes && seen) throw new AiError("Questo modello non vede le immagini: scegline un altro");
+                    else if (eyes && seen) throw new AiError(Lang.T("Questo modello non vede le immagini: scegline un altro", "This model can't see images: choose another one"));
                     // Modello che non sa usare gli strumenti: resta la chat di sempre
                     else if (body.ContainsKey("tools") && talk.Count == start && !before.Exists(delegate(Turn t) { return t.Steps != null && t.Steps.Count > 1; }) && Regex.IsMatch(e.Message, "tool|function", RegexOptions.IgnoreCase)) body.Remove("tools");
                     else
@@ -246,7 +246,7 @@ class Ai
             if (s.Claude)
             {
                 var b = At(r, "content") as object[] ?? new object[0]; var all = new StringBuilder(); end = Str(At(r, "stop_reason")); mine = Obj("role", "assistant", "content", b);
-                if (end == "refusal") throw new AiError("Claude ha preferito non rispondere a questa richiesta");
+                if (end == "refusal") throw new AiError(Lang.T("Claude ha preferito non rispondere a questa richiesta", "Claude preferred not to answer this request"));
                 foreach (var x in b) { var kind = Str(At(x, "type")); if (kind == "text") all.Append(Str(At(x, "text"))); else if (kind == "tool_use" && end == "tool_use") calls.Add(new Call { Id = Str(At(x, "id")), Name = Str(At(x, "name")), Args = At(x, "input") as IDictionary<string, object> }); }
                 text = all.ToString().Trim();
             }
@@ -264,16 +264,16 @@ class Ai
             if (calls.Count == 0)
             {
                 if (text.Length == 0 && outs != null && !outs.Exists(delegate(Esito x) { return x.Bad; }) && end != "max_tokens" && end != "length") text = "Fatto."; // lavoro finito, solo senza una parola
-                if (text.Length == 0) throw new AiError(end == "max_tokens" || end == "length" ? "Troppo lungo per questo modello: chiedi meno cose insieme" : "È arrivata una risposta vuota, riprova");
+                if (text.Length == 0) throw new AiError(end == "max_tokens" || end == "length" ? Lang.T("Troppo lungo per questo modello: chiedi meno cose insieme", "Too long for this model: ask for fewer things at once") : Lang.T("È arrivata una risposta vuota, riprova", "The answer came back empty, try again"));
                 var lie = kit != null && body.ContainsKey("tools") ? kit.False(text) : null;
                 if (lie != null && lie[0] == '!') { text = lie.Substring(1); lie = null; } // l'ha appena fatto Droplet al posto suo
                 if (lie != null && warned < (lie.StartsWith("ancora finito") ? 2 : 1)) { warned++; talk.Add(mine); talk.Add(Obj("role", "user", "content", "[Controllo di Droplet: in realtà non hai " + lie + ". Chiama adesso lo strumento giusto con i dati corretti, oppure di' chiaramente che non puoi farlo. Non parlare di questo controllo.]")); outs = null; continue; }
-                if (lie != null && !lie.StartsWith("ancora")) text = lie == "fatto questo" ? "Questo non posso farlo." : "Non ci sono riuscita: non ho " + lie + ". Riprova, o scegli un modello più capace.";
+                if (lie != null && !lie.StartsWith("ancora")) text = lie == "fatto questo" ? Lang.T("Questo non posso farlo.", "I can't do that.") : Lang.T("Non ci sono riuscita: non ho ", "I couldn't do it: I haven't ") + Lang.Undone(lie) + Lang.T(". Riprova, o scegli un modello più capace.", ". Try again, or choose a more capable model.");
                 var turn = new Turn { Question = question, Shot = shot, From = s.Id, Answer = text }; talk.Add(mine); turn.Steps = talk.GetRange(start, talk.Count - start);
-                if (turn.Cut = end == "max_tokens" || end == "length") turn.Answer += "\n\n*(risposta tagliata: era troppo lunga)*";
+                if (turn.Cut = end == "max_tokens" || end == "length") turn.Answer += Lang.T("\n\n*(risposta tagliata: era troppo lunga)*", "\n\n*(answer cut off: it was too long)*");
                 return turn;
             }
-            if (kit == null || round >= 15) throw new AiError("Troppi passaggi: prova a chiedere una cosa per volta");
+            if (kit == null || round >= 15) throw new AiError(Lang.T("Troppi passaggi: prova a chiedere una cosa per volta", "Too many steps: try asking one thing at a time"));
             talk.Add(mine); outs = new List<Esito>();
             foreach (var c in calls) { stop.ThrowIfCancellationRequested(); outs.Add(c.Args == null ? new Esito { Text = "Argomenti non validi: serve un oggetto JSON", Bad = true } : await kit.Run(c.Name, c.Args, stop).ConfigureAwait(false)); }
             added = await Tell(s, talk, calls, outs, blind).ConfigureAwait(false);
@@ -312,7 +312,7 @@ class Ai
     public async Task<string> Edit(Service s, string model, string text, string how, CancellationToken stop)
     {
         var t = await Ask(s, model, new List<Turn>(), how + "\n\n<testo>\n" + text.Trim() + "\n</testo>", stop, Editor).ConfigureAwait(false);
-        if (t.Cut) throw new AiError("Troppo lungo per questo modello: selezionane meno"); // un testo a meta' non deve sostituire quello intero
+        if (t.Cut) throw new AiError(Lang.T("Troppo lungo per questo modello: selezionane meno", "Too long for this model: select less")); // un testo a meta' non deve sostituire quello intero
         return Fit(text, t.Answer);
     }
     // Spazi e a capo ai bordi restano quelli della selezione

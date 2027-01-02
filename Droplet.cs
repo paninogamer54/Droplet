@@ -37,7 +37,8 @@ static class Program
         bool first;
         using (var mutex = new System.Threading.Mutex(true, "DropletApp" + (test ? "Test" + part : ""), out first))
         {
-            if (!first) return;
+            bool again = args.Length == 1 && args[0] == "--riapri"; // cambiata la lingua: si aspetta che l'altra si chiuda
+            if (!first) { if (!again) return; try { if (!mutex.WaitOne(8000)) return; } catch (System.Threading.AbandonedMutexException) { } }
             var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
             app.Run(new NotchWindow(test ? args[1] : null, part));
         }
@@ -110,8 +111,8 @@ partial class NotchWindow : Window
         WindowStartupLocation = WindowStartupLocation.Manual;
 
         using (var s = typeof(NotchWindow).Assembly.GetManifestResourceStream("Droplet.xaml"))
-            host = (Grid)XamlReader.Load(s);
-        Content = host;
+            using (var all = new StreamReader(s)) host = (Grid)XamlReader.Parse(Lang.Xaml(all.ReadToEnd()));
+        Content = host; foreach (var r in host.Resources.Values) { var f = r as Geometry; if (f != null && f.CanFreeze) f.Freeze(); } // libera, una forma si ricorderebbe di tutti quelli che l'hanno usata
         Application.Current.Resources[typeof(ToolTip)] = host.FindResource("Tip");
         cursor = RealCursor;
         BuildSettings();
@@ -126,7 +127,7 @@ partial class NotchWindow : Window
         F<Grid>("MicLiquid").Children.Add(micLiquid);
         F<Grid>("AwakeLiquid").Children.Add(awakeLiquid);
         BuildTour();
-        BuildGlass();
+        BuildGlass(); BuildIsland(); BuildMascot();
         Wire(); BuildFloat();
         Place();
         SourceInitialized += delegate
@@ -186,6 +187,7 @@ partial class NotchWindow : Window
         await StartMedia();
         // Firma iniziale: fa anche vedere dove si trova la notch
         if (firstRun || prefs["benvenuto"] == "da finire") { prefs["versione.vista"] = Version; StartTour(); return; }
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "--riapri") >= 0) { prefs["versione.vista"] = Version; holdUntil = DateTime.Now.AddSeconds(6); SetOpen(true); Soon(700, delegate { OpenSettings(0); }); return; }
         bool updated = JustUpdated; holdUntil = DateTime.Now.AddSeconds(2.4);
         await ShowBrand(1700); if (updated) TellNews();
     }
@@ -220,7 +222,7 @@ partial class NotchWindow : Window
         if (hover && !open) { tw += 14; th += 4; }
         foreach (var b in bubbles) b.Aim(!open && th >= 30);
         w.Target = tw; h.Target = th; top.Target = tt; bottom.Target = tb;
-        if (!animating && flight == null && GlassStill && belly.X == 0 && w.X == tw && h.X == th && top.X == tt && bottom.X == tb && bubbles[0].Still && bubbles[1].Still) return; // gia' cosi': niente da muovere
+        if (!animating && flight == null && GlassStill && !Floats && sky.X == 0 && belly.X == 0 && w.X == tw && h.X == th && top.X == tt && bottom.X == tb && bubbles[0].Still && bubbles[1].Still) return; // gia' cosi': niente da muovere
         // Il ciclo di rendering gira solo durante l'animazione: a riposo non consuma CPU
         if (!animating)
         {
@@ -244,7 +246,7 @@ partial class NotchWindow : Window
     {
         double k = Pull, c = Drag_;
         bool a = w.Step(dt, k, c), b = h.Step(dt, k, c), d = top.Step(dt, k, c), f = bottom.Step(dt, k, c);
-        bool drops = bubbles[0].Step(dt) | bubbles[1].Step(dt) | StepDrink(dt) | StepGlass(dt);
+        bool drops = bubbles[0].Step(dt) | bubbles[1].Step(dt) | StepDrink(dt) | StepIsland(dt) | StepGlass(dt);
         Apply();
         return a || b || d || f || drops;
     }
@@ -278,13 +280,13 @@ partial class NotchWindow : Window
             x.LineTo(new Point(R - t, t), true, true);
             x.QuadraticBezierTo(new Point(R - t, 0), new Point(R, 0), true, true);
         }
-        g.Freeze();
-        notch.Clip = bubbles[1].Join(bubbles[0].Join(g, R - t, H, r, t), l + t, H, r, t);
+        g.Freeze(); Geometry form = Sky > .05 ? Island(l + t, R - t, H, t, r) : g;
+        notch.Clip = bubbles[1].Join(bubbles[0].Join(form, R - t, H, r, t), l + t, H, r, t);
         var shadow = F<Path>("Shadow");
-        shadow.Data = g;
+        shadow.Data = form;
         DrawGlass(W, H, t, r);
-        shadow.Visibility = H > 60 && glassIn < 1 ? Visibility.Visible : Visibility.Collapsed;
-        shadow.Opacity = Math.Min(1, Math.Max(0, (H - 60) / 100)) * (1 - glassIn);
+        shadow.Visibility = (H > 60 || Sky > 1) && glassIn < 1 ? Visibility.Visible : Visibility.Collapsed;
+        shadow.Opacity = Math.Max(Math.Min(1, Math.Max(0, (H - 60) / 100)), .55 * Math.Min(1, Sky / Afloat)) * (1 - glassIn);
         var compact = F<Grid>("Compact");
         compact.Width = Math.Max(0, W - 2 * t);
         compact.Height = open ? 30 : Math.Max(1, H);
@@ -342,7 +344,7 @@ partial class NotchWindow : Window
         var p = cursor();
         double m = open ? 10 : 2;
         if (!open && BubbleAt(p) != null) return true;
-        return p.Y <= Math.Max(h.X, h.Target) + m && Math.Abs(p.X - HostW / 2) <= Math.Max(w.X, w.Target) / 2 + m;
+        return p.Y <= Math.Max(h.X, h.Target) + Sky + m && Math.Abs(p.X - HostW / 2) <= Math.Max(w.X, w.Target) / 2 + m;
     }
 
     Bubble BubbleAt(Point p)
@@ -470,6 +472,8 @@ partial class NotchWindow : Window
     {
         int n = Pages.Length;
         SelectPage(Pages[((Array.IndexOf(Pages, page) + by) % n + n) % n]);
+        // Di passaggio non si apre niente: solo se ci si ferma
+        if (page == "Settings") { var at = lastStep; Soon(450, delegate { if (open && page == "Settings" && lastStep == at && !showingAll && Pages.Length > 1) OpenSettings(-1); }); }
     }
 
     void SelectPage(string p)
@@ -482,7 +486,7 @@ partial class NotchWindow : Window
         HideFromCapture();
         if (p == "Capture") { AimMini(false); lastMini = DateTime.MinValue; RefreshMini(); }
         ShowAll(false);
-        if (p == "Settings") ShowSettings(-1);
+        if (p != "Settings") lastPage = p;
         BeginAnimation(CarouselProperty, new DoubleAnimation(carousel, TimeSpan.FromMilliseconds(320)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
         bool hurry = Array.Exists(AllPages, delegate(string x) { var v = F<Grid>("Page" + x); return v.Visibility == Visibility.Visible && v.Opacity < .6; }); // rotella veloce: niente attese
         foreach (var name in AllPages)
@@ -541,23 +545,13 @@ partial class NotchWindow : Window
         for (int i = 0; i < KeyNames.Length; i++) if (TryHotkey(i)) return;
     }
 
-    // Dal riquadro: passa alla prossima libera, poi spenta, poi di nuovo la prima
-    void NextHotkey()
-    {
-        if (hwnd == IntPtr.Zero) return;
-        int from = Array.IndexOf(KeyNames, hotkey) + 1;
-        if (hotkey != null) Native.UnregisterHotKey(hwnd, 1);
-        hotkey = null;
-        for (int i = from; i < KeyNames.Length; i++) if (TryHotkey(i)) break;
-        prefs["scorciatoia"] = hotkey ?? "no";
-    }
     // ---------- Finestre a schermo intero e massimizzate ----------
 
     void WatchForeground()
     {
         bool fs = false, mx = false;
         var fg = Native.GetForegroundWindow();
-        if (fg != IntPtr.Zero && fg != new WindowInteropHelper(this).Handle)
+        if (fg != IntPtr.Zero && fg != new WindowInteropHelper(this).Handle && fg != stageHwnd) // il foglio delle gocce e' grande come lo schermo, ma non e' un gioco
         {
             var cls = new StringBuilder(64);
             Native.GetClassName(fg, cls, 64);
@@ -627,12 +621,12 @@ partial class NotchWindow : Window
         else if (rec) label = countdown > 0 ? countdown.ToString() : Fmt(recorder.Elapsed);
         else if (timer) { label = Fmt(Remaining); textTint = Amber; }
         else if (down) label = TransferLabel();
-        else if (chat) { label = plan != null ? "Ti aspetta" : unread ? "Risposta pronta" : "Sta rispondendo"; if (plan != null) textTint = Amber; else if (unread) textTint = Lagoon; }
-        else if (keys) label = "Aspetto la chiave";
-        else if (agent) { label = Busy.Waiting ? "Ti aspetta" : Long(Busy); if (Busy.Waiting) textTint = Amber; }
-        else if (shelf) label = Kept + " file";
+        else if (chat) { label = plan != null ? Lang.T("Ti aspetta", "Needs you") : unread ? Lang.T("Risposta pronta", "Answer ready") : Lang.T("Sta rispondendo", "Answering"); if (plan != null) textTint = Amber; else if (unread) textTint = Lagoon; }
+        else if (keys) label = Lang.T("Aspetto la chiave", "Waiting for the key");
+        else if (agent) { label = Busy.Waiting ? Lang.T("Ti aspetta", "Needs you") : Long(Busy); if (Busy.Waiting) textTint = Amber; }
+        else if (shelf) label = Kept + Lang.T(" file", " files");
         else if (music) bars = true;
-        else if (mute) { label = "Muto in Windows"; textTint = Coral; }
+        else if (mute) { label = Lang.T("Muto in Windows", "Muted in Windows"); textTint = Coral; }
 
         bool plain = !shot && !HudOn && !rec, bar = plain && down && !timer && TransferPart() >= 0;
         leftAct = shot ? (noteIcon == "TextIcon" ? "text" : visiting.Count > 0 ? "files" : null) : rec ? "rec" : mute ? "mute" : music ? "music" : down ? "down" : chat ? "ai" : keys ? "key" : agent ? "agent" : shelf ? "files" : timer ? "timer" : null;
@@ -811,8 +805,8 @@ partial class NotchWindow : Window
     {
         bool any = !string.IsNullOrEmpty(title), other = any && open && F<TextBlock>("Title").Text != title;
         if (other) { F<Border>("ArtOld").Background = F<Border>("Art").Background; var old = F<Border>("ArtOld"); old.BeginAnimation(OpacityProperty, null); old.Opacity = 1; Fade(old, 0, 280, 0); Arrive(F<TextBlock>("Title"), 200, 0); Arrive(F<TextBlock>("Artist"), 200, 40); }
-        F<TextBlock>("Title").Text = any ? title : "Niente in riproduzione";
-        F<TextBlock>("Artist").Text = any ? artist : "Avvia un brano o un video: apparirà qui";
+        F<TextBlock>("Title").Text = any ? title : Lang.T("Niente in riproduzione", "Nothing playing");
+        F<TextBlock>("Artist").Text = any ? artist : Lang.T("Avvia un brano o un video: apparirà qui", "Start a song or video: it'll show up here");
         F<StackPanel>("Controls").Visibility = any ? Visibility.Visible : Visibility.Collapsed;
         F<Button>("Play").Content = playing ? "\uF8AE" : "\uF5B0";
         var tint = cover != null ? Dominant(cover) : Color.FromRgb(0xD0, 0xD0, 0xD5);
@@ -932,7 +926,7 @@ partial class NotchWindow : Window
         var tile = new Border
         {
             Child = face, Width = 80, Height = 88, CornerRadius = new CornerRadius(12), Background = Brushes.Transparent, Cursor = Cursors.Hand,
-            ToolTip = path + "\nTrascina per copiarlo, doppio clic per aprirlo, clic centrale per toglierlo"
+            ToolTip = path + Lang.T("\nTrascina per copiarlo, doppio clic per aprirlo, clic centrale per toglierlo", "\nDrag to copy it, double click to open it, middle click to remove it")
         };
         tile.MouseEnter += delegate { tile.Background = new SolidColorBrush(Color.FromArgb(0x2C, 0xFF, 0xFF, 0xFF)); };
         tile.MouseLeave += delegate { tile.Background = Brushes.Transparent; };
@@ -1034,7 +1028,7 @@ partial class NotchWindow : Window
     static bool CtrlDown { get { return (GetAsyncKeyState(0x11) & 0x8000) != 0; } } // la notch non ha la tastiera: lo si chiede a Windows
     void ShowHud(float v, bool app = false)
     {
-        hudApp = app; if (app && open) { var a = F<TextBlock>("Artist"); a.Text = "Volume solo di quest'app: " + Math.Round(v * 100) + "%"; }
+        hudApp = app; if (app && open) { var a = F<TextBlock>("Artist"); a.Text = Lang.T("Volume solo di quest'app: ", "Volume of this app only: ") + Math.Round(v * 100) + "%"; }
         hudVolume = v;
         hudUntil = DateTime.Now.AddMilliseconds(1200);
         hudTimer.Start();
@@ -1085,8 +1079,8 @@ partial class NotchWindow : Window
     void DrawControls(float v, bool off, string device, bool hasMic)
     {
         F<Path>("OutSwap").Visibility = testDir != null || Audio.Outputs().Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-        F<TextBlock>("OutName").Text = v < 0 ? "Nessuna uscita audio" : device;
-        F<TextBlock>("VolText").Text = v < 0 ? "" : off ? "Muto" : Math.Round(v * 100) + "%";
+        F<TextBlock>("OutName").Text = v < 0 ? Lang.T("Nessuna uscita audio", "No audio output") : device;
+        F<TextBlock>("VolText").Text = v < 0 ? "" : off ? Lang.T("Muto", "Muted") : Math.Round(v * 100) + "%";
         // Mai piu' corto della sua altezza: le estremita' restano sempre tonde
         F<Border>("VolFill").Width = v <= 0 ? 0 : Math.Max(12, 386 * v);
         F<Border>("VolFill").Opacity = off ? .35 : 1;
@@ -1095,10 +1089,10 @@ partial class NotchWindow : Window
         F<Button>("MicButton").IsEnabled = hasMic;
         F<Path>("MicGlyph").Data = (Geometry)host.FindResource(micMuted ? "MicOffIcon" : "MicIcon");
         F<Path>("MicGlyph").Fill = micMuted ? new SolidColorBrush(Coral) : Brushes.White;
-        F<TextBlock>("MicState").Text = !hasMic ? "Non trovato" : (micMuted ? "Muto" : micInUse ? "In uso" : "Attivo") + (hotkey != null ? ", " + hotkey : "");
+        F<TextBlock>("MicState").Text = !hasMic ? Lang.T("Non trovato", "Not found") : (micMuted ? Lang.T("Muto", "Muted") : micInUse ? Lang.T("In uso", "In use") : Lang.T("Attivo", "Active")) + (hotkey != null ? ", " + hotkey : "");
         micLiquid.Flow(micMuted ? 1 : 0, 600);
         F<Path>("AwakeGlyph").Fill = awake ? new SolidColorBrush(Lagoon) : Brushes.White;
-        F<TextBlock>("AwakeState").Text = awake ? "Resta acceso" : "Si spegne da solo";
+        F<TextBlock>("AwakeState").Text = awake ? Lang.T("Resta acceso", "Stays on") : Lang.T("Si spegne da solo", "Turns off on its own");
         awakeLiquid.Flow(awake ? 1 : 0, 600);
     }
 
@@ -1159,7 +1153,7 @@ partial class NotchWindow : Window
     void RefreshTimer()
     {
         F<TextBlock>("SetText").Text = Math.Round(ruler.Value).ToString();
-        F<TextBlock>("TimerTitle").Text = timerName ?? "Tempo scaduto"; F<TextBlock>("TimerTitle").Visibility = timerDone ? Visibility.Visible : Visibility.Collapsed;
+        F<TextBlock>("TimerTitle").Text = timerName ?? Lang.T("Tempo scaduto", "Time's up"); F<TextBlock>("TimerTitle").Visibility = timerDone ? Visibility.Visible : Visibility.Collapsed;
         F<StackPanel>("IdleTime").Visibility = timerDone ? Visibility.Collapsed : Visibility.Visible;
         if (!timerActive) runLiquid.Flow(0, 1); // al prossimo avvio il liquido risale dal fondo
         if (timerActive)
@@ -1170,7 +1164,7 @@ partial class NotchWindow : Window
         }
         F<Grid>("Idle").Visibility = timerActive ? Visibility.Collapsed : Visibility.Visible;
         F<Grid>("Running").Visibility = timerActive ? Visibility.Visible : Visibility.Collapsed;
-        F<TextBlock>("RunLabel").Text = (timerName ?? (timerPaused ? "In pausa" : "Timer")) + (timerName != null && timerPaused ? ", in pausa" : "");
+        F<TextBlock>("RunLabel").Text = (timerName ?? (timerPaused ? Lang.T("In pausa", "Paused") : "Timer")) + (timerName != null && timerPaused ? Lang.T(", in pausa", ", paused") : "");
         F<TextBlock>("RunText").Text = Fmt(timerActive ? Remaining : TimeSpan.Zero);
         F<Button>("TPause").Content = timerPaused ? "\uF5B0" : "\uF8AE";
         RefreshCompact();
@@ -1181,10 +1175,10 @@ partial class NotchWindow : Window
     void BuildTray()
     {
         menu = new WF.ContextMenuStrip { Renderer = new WF.ToolStripProfessionalRenderer(new DarkMenu()), ForeColor = System.Drawing.Color.White, Font = new System.Drawing.Font("Segoe UI", 9.5f) };
-        menu.Items.Add("Impostazioni", null, delegate { SelectPage("Settings"); holdUntil = DateTime.Now.AddSeconds(4); SetOpen(true); });
-        menu.Items.Add("Rivedi il tutorial", null, delegate { StartTour(); });
+        menu.Items.Add(Lang.T("Impostazioni", "Settings"), null, delegate { OpenSettings(-1); });
+        menu.Items.Add(Lang.T("Rivedi il tutorial", "Replay the tutorial"), null, delegate { StartTour(); });
         menu.Items.Add(new WF.ToolStripSeparator());
-        menu.Items.Add("Esci", null, delegate { Close(); });
+        menu.Items.Add(Lang.T("Esci", "Quit"), null, delegate { Close(); });
         tray = new WF.NotifyIcon { Icon = new System.Drawing.Icon(typeof(NotchWindow).Assembly.GetManifestResourceStream("Droplet.ico"), WF.SystemInformation.SmallIconSize), Text = "Droplet", Visible = true, ContextMenuStrip = menu };
     }
 
@@ -1257,6 +1251,8 @@ partial class NotchWindow : Window
             if (part == "20") { await TestSky(); goto end; }
             if (part == "21") { await TestCards(); goto end; }
             if (part == "24") { await TestLook(); goto end; }
+            if (part == "30") { await TestSettings(); goto end; }
+            if (part == "29") { await TestLanguage(); goto end; }
             if (part == "27") { await TestRefine(); goto end; }
             if (part == "25" || part == "26") { await TestDrops(); goto end; }
             if (part == "23") { await TestGlass(); goto end; }
@@ -1341,18 +1337,14 @@ partial class NotchWindow : Window
             if (part == "2") goto end;
         third:
             {
-                cursor = delegate { return on; }; SetOpen(true); SelectPage("Settings"); await Task.Delay(800); Shot("d-impostazioni");
-                for (int i = 0; i < 6; i++) { ShowSettings(i); await Task.Delay(400); Shot("e" + i + "-gruppo"); }
-                ShowSettings(-1); await Task.Delay(300); ShowSettings(3); await Task.Delay(300); Shot("gruppo-file"); views[3].ScrollToBottom(); await Task.Delay(300); Shot("gruppo-file-fondo"); Check("il quinto riquadro si raggiunge scorrendo", views[3].ScrollableHeight > 40); ShowSettings(-1); await Task.Delay(300); Check("ogni impostazione sta in un gruppo", settings.TrueForAll(delegate(Setting s) { return s.Group >= 0 && s.Group < 6; }) && Array.TrueForAll(groups, delegate(Grid g) { return g.Children.Count > 0 && g.Children.Count <= 6; }));
+                cursor = delegate { return on; }; SetOpen(true); await Task.Delay(500);
+                Check("ogni impostazione sta in un gruppo", settings.TrueForAll(delegate(Setting x) { return x.Group >= 0 && x.Group < GroupNames.Length; }) && settings.Count > 25);
                 SelectPage("Timer"); ShowAll(true); await Task.Delay(500); Shot("d1-griglia"); Check("la griglia mostra tutte le sezioni", F<System.Windows.Controls.Primitives.UniformGrid>("SectionCells").Children.Count == Pages.Length && h.Target == OpenH);
                 ((Button)F<System.Windows.Controls.Primitives.UniformGrid>("SectionCells").Children[Array.IndexOf(Pages, "Clip")]).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Task.Delay(400);
                 Check("un clic e ci sei", page == "Clip" && !showingAll && F<Grid>("PageClip").Visibility == Visibility.Visible && F<Grid>("PageClip").Opacity > .9);
                 ShowAll(true); await Task.Delay(300); StepPage(1); await Task.Delay(500); Check("con la rotellina la griglia si chiude", !showingAll && F<Grid>("Page" + page).Opacity > .9 && F<Grid>("Page" + page).IsHitTestVisible);
-                ShowAll(true); await Task.Delay(200); ShowAll(false); await Task.Delay(400); Check("riaprendo e chiudendo resta la sezione", F<Grid>("Page" + page).Opacity > .9); SelectPage("Settings");
-                string was = OpenLabel(); var seenLabels = new HashSet<string>();
-                for (int i = 0; i < 3; i++) { settings.Find(delegate(Setting s) { return s.Name == "Apertura"; }).Tile.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); seenLabels.Add(OpenLabel()); }
-                Check("il riquadro Apertura passa dalle tre scelte", seenLabels.Count == 3 && OpenLabel() == was);
-                prefs.Set("sezione.Shelf", false); prefs.Set("sezione.Timer", false); prefs.Set("sezione.Capture", false); prefs.Set("sezione.Clip", false); prefs.Set("sezione.Search", false); prefs.Set("sezione.Ai", false); ApplySections(); StepPage(1);
+                ShowAll(true); await Task.Delay(200); ShowAll(false); await Task.Delay(400); Check("riaprendo e chiudendo resta la sezione", F<Grid>("Page" + page).Opacity > .9);
+                prefs.Set("sezione.Shelf", false); prefs.Set("sezione.Timer", false); prefs.Set("sezione.Capture", false); prefs.Set("sezione.Clip", false); prefs.Set("sezione.Search", false); prefs.Set("sezione.Ai", false); SelectPage("Settings"); ApplySections(); StepPage(1);
                 Check("le sezioni nascoste vengono saltate", page == "Music" && Pages.Length == 3);
                 prefs.Set("sezione.Music", false); prefs.Set("sezione.Controls", false); ApplySections(); StepPage(1);
                 Check("resta almeno Impostazioni", page == "Settings");

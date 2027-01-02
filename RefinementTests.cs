@@ -104,6 +104,41 @@ partial class NotchWindow
                 transfers.Add(new Transfer { File = "a", Name = "a", Born = DateTime.UtcNow }); Check("i download lunghi si vedono", LongTransfer); transfers.Clear();
                 var again = new Int32Rect(300, 200, 400, 240); var screen = Grab.Image(Grab.Screen); var pk = new Picker(screen, PxPerDip, again); var task = pk.Pick(); await Task.Delay(400); await snap("j3-area"); pk.Same(); var r = await task; Check("Invio riprende la stessa area", r != null && r.Value.Equals(again)); await Task.Delay(300);
             }
+            if (what.Contains("q"))
+            {
+                if (what.Contains("x"))
+                {
+                    launch = delegate { }; var fq = Path_(testDir, "gira.txt"); File.WriteAllText(fq, "x"); await Task.Delay(1000);
+                    foreach (var ask in new[] { "timer", "ai sul testo" }) { StartSearch(); await Task.Delay(700); F<TextBox>("SearchBox").Text = ask; await Task.Delay(900); OpenHit(0, false); await Task.Delay(1300); hover = false; holdUntil = DateTime.MinValue; SetOpen(false); await Task.Delay(900); }
+                    StartSearch(); await Task.Delay(700); StopSearch(true); OpenPage("Timer"); await Task.Delay(1200); File.Delete(fq); await Task.Delay(500); return;
+                }
+                // Da Cerca si apre una sezione o una funzione: la notch deve riattaccarsi, qualunque cosa si scelga
+                launch = delegate { }; foreach (var ask in new[] { "ai sul testo", "timer", "musica", "impostazioni", "controlli", "appunti", "chat", "ripiano" })
+                {
+                    StartSearch(); await Task.Delay(260); F<TextBox>("SearchBox").Text = ask; await Until(delegate { return hits.Count > 0; }, 1500); await Task.Delay(300); if (hits.Count == 0) { log.AppendLine("niente per " + ask); StopSearch(true); await Task.Delay(700); continue; }
+                    string name = hits[0].Name; OpenHit(0, false); await Task.Delay(60); if (ask == "ai sul testo" || ask == "timer") await snap("iB-" + ask.Substring(0, 2) + "-passa"); await Task.Delay(1000); if (ask == "ai sul testo" || ask == "timer") await snap("iC-" + ask.Substring(0, 2)); Check("da Cerca, " + ask + " (" + name + "): si riattacca", Writing || sky.X == 0);
+                    if (chatting) StopChat(false); hover = false; holdUntil = DateTime.MinValue; if (open) SetOpen(false); await Until(delegate { return !open && !animating; }, 3000); Check("   e poi torna notch, ferma", sky.X == 0 && !animating && h.X <= 34);
+                }
+            }
+            if (what.Contains("i"))
+            {
+                // La notch che si stacca: chat e Cerca. Con la x davanti si registra il video
+                var q = F<TextBox>("ChatBox"); bool film = what.Contains("x"); string fl = Path_(testDir, "gira.txt"); SetWindowPos(hwnd, new IntPtr(-1), 0, 0, 0, 0, 0x13); SetWindowPos(new WindowInteropHelper(bg).Handle, hwnd, 0, 0, 0, 0, 0x13);
+                Func<TextBox, string, Task> type = async delegate(TextBox b, string t) { foreach (var c in t) { b.Text += c; b.CaretIndex = b.Text.Length; await Task.Delay(c == ' ' ? 85 : 52); } };
+                if (film)
+                {
+                    File.WriteAllText(fl, "x"); await Task.Delay(1500); StartChat(); await Task.Delay(1100); await type(q, "Che si mangia a Napoli in un giorno?"); await Task.Delay(450); AskAi(q.Text); await Until(delegate { return asking == null; }, 8000); await Task.Delay(3000);
+                    StopChat(false); await Task.Delay(1700); StartSearch(); await Task.Delay(800); await type(F<TextBox>("SearchBox"), "timer 10 pasta"); await Task.Delay(1300); StopSearch(false); await Task.Delay(1500); File.Delete(fl); await Task.Delay(600); return;
+                }
+                StartChat(); for (int i = 0; i < 6; i++) { await Task.Delay(15); await snap("i0-" + i + "-stacca"); log.AppendLine("distanza " + sky.X.ToString("0.0") + " larga " + w.X.ToString("0")); }
+                await Until(delegate { return !animating; }, 3000); await Task.Delay(200); await snap("i1-pillola"); Check("staccata dal bordo, bassa", sky.X == Afloat && h.X == BarH && w.X == OpenW && pet.IsVisible && !F<System.Windows.Shapes.Path>("ChatSpark").IsVisible); Check("sopra si vede lo sfondo, non la notch", !F<Grid>("Notch").Clip.FillContains(new Point(360, 5)) && F<Grid>("Notch").Clip.FillContains(new Point(360, 40)));
+                await type(q, "Che si mangia a Napoli?"); await snap("i2-scrive"); AskAi(q.Text); double high = 0; for (int i = 0; i < 14; i++) { await Task.Delay(50); high = Math.Max(high, pet.Air); } await snap("i3-saltella"); Check("mentre aspetta saltella e la pillola non cresce", high > 4 && h.X == BarH && asking != null);
+                await Until(delegate { return asking == null; }, 8000); await Task.Delay(1500); await snap("i4-risposta"); Check("risposta: si allunga, staccata, ferma", h.X == ChatHeight && h.X > BarH + 40 && sky.X == Afloat && pet.Air == 0);
+                StopChat(false); for (int i = 0; i < 8; i++) { await Task.Delay(15); await snap("i5-" + i + "-torna"); log.AppendLine("distanza " + sky.X.ToString("0.0") + " alta " + h.X.ToString("0")); } await Task.Delay(900); await snap("i6-notch"); Check("torna la notch di sempre", sky.X == 0 && !open && h.X == 30 && w.X == 180 && !animating && !glassOn && !pet.Running && host.Height == 280);
+                StartSearch(); await Task.Delay(900); await snap("i7-cerca"); Check("anche Cerca si stacca", sky.X == Afloat && h.X == BarH); StopSearch(false); await Task.Delay(1000); SelectPage("Timer"); holdUntil = DateTime.Now.AddSeconds(5); SetOpen(true); await Task.Delay(900); await snap("i8-sezioni"); Check("le sezioni restano attaccate", sky.X == 0 && open); holdUntil = DateTime.MinValue; await Until(delegate { return !open && !animating; }, 3000);
+                var s0 = service; service = null; StartChat(); await Until(delegate { return drip.X == 1 && !animating; }, 4000); await Task.Delay(300); await snap("i9-gocce"); Check("i pulsanti scendono sotto la pillola", sky.X == Afloat && dripping != null); EnterKey(true); await Task.Delay(900); await snap("iA-chiave"); Check("sulla chiave chiude gli occhi", pet.Now == Mascot.Mood.Blind && pet.Lid < .3); EnterKey(false); StopChat(false); service = s0; await Task.Delay(900);
+                int bad = 0; for (int i = 0; i < 12; i++) { StartChat(); await Task.Delay(40 + i * 35); StopChat(false); await Task.Delay(30 + i * 20); if (i % 3 == 0) { StartSearch(); await Task.Delay(90); StopSearch(false); } } await Task.Delay(1500); if (sky.X != 0 || h.X != 30 || animating || glassOn) bad++; Check("aperta e chiusa di corsa torna sempre a posto", bad == 0);
+            }
             if (what.Contains("g"))
             {
                 double k = PxPerDip; part_ = true; bool moved = false; var boxes = new[] { new Rect(820, 300, 150, 40), new Rect(820, 370, 150, 40), new Rect(820, 440, 150, 40) }; var names = new[] { "Le mie spedizioni", "Traccia spedizione", "Spedisci" };

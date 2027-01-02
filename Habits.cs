@@ -25,12 +25,12 @@ partial class NotchWindow
 
     static readonly string[][] Common =
     {
-        new[] { "it", "Italiano", "il lo la gli le di che e è un una per non con sono del della nel questo ma ho hai ha si mi ti ci anche come più alla dei" }, new[] { "en", "Inglese", "the of and to is in that it for you with on are this be have not was we your can will from our" },
-        new[] { "es", "Spagnolo", "el los las de que y es un una por no con para se del lo su al como más pero está muy" }, new[] { "fr", "Francese", "le les des et est un une pour pas que qui dans vous nous sur avec ce cette je ne du au" },
-        new[] { "de", "Tedesco", "der die das und ist nicht ein eine ich zu mit für auf den dem von wir sie es auch im" }, new[] { "pt", "Portoghese", "o os as de que e é um uma para não com por do da em se mais como você está" }
+        new[] { "it", Lang.T("Italiano", "Italian"), "il lo la gli le di che e è un una per non con sono del della nel questo ma ho hai ha si mi ti ci anche come più alla dei" }, new[] { "en", Lang.T("Inglese", "English"), "the of and to is in that it for you with on are this be have not was we your can will from our" },
+        new[] { "es", Lang.T("Spagnolo", "Spanish"), "el los las de que y es un una por no con para se del lo su al como más pero está muy" }, new[] { "fr", Lang.T("Francese", "French"), "le les des et est un une pour pas que qui dans vous nous sur avec ce cette je ne du au" },
+        new[] { "de", Lang.T("Tedesco", "German"), "der die das und ist nicht ein eine ich zu mit für auf den dem von wir sie es auch im" }, new[] { "pt", Lang.T("Portoghese", "Portuguese"), "o os as de que e é um uma para não com por do da em se mais como você está" }
     };
-    static string MyCode = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-    static string MyTongue() { foreach (var c in Common) if (c[0] == MyCode) return c[1]; return "Italiano"; }
+    static string MyCode = Lang.En && CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "it" ? "en" : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    static string MyTongue() { foreach (var c in Common) if (c[0] == MyCode) return c[1]; return Lang.T("Italiano", "Italian"); }
     // Contando le parolette di ogni lingua. Nel dubbio non e' straniero: correggere e' l'azione di tutti i giorni
     static bool ForeignText(string t)
     {

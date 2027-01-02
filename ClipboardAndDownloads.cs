@@ -35,8 +35,17 @@ class Shortcut
             if (Native.RegisterHotKey(Window, id, mods[i], codes[i])) { Name = names[i]; return; }
     }
     public void Load(string saved) { if (saved != "no") Set(Math.Max(0, Array.IndexOf(names, saved))); }
-    public string Next() { Set(Array.IndexOf(names, Name) + 1); return Name ?? "no"; }
-    public string Label(string saved) { return Name ?? (saved == "no" ? "Spenta" : "Tasti occupati"); }
+    // Proprio quella: se e' di un altro programma si tiene quella di prima
+    public string[] Names { get { return names; } }
+    public bool Only(int i)
+    {
+        int was = Array.IndexOf(names, Name); if (i == was && i >= 0) return true;
+        if (Window == IntPtr.Zero) { Name = i < 0 ? null : names[i]; return true; }
+        if (was >= 0) Native.UnregisterHotKey(Window, id); Name = null; if (i < 0) return true;
+        if (Native.RegisterHotKey(Window, id, mods[i], codes[i])) { Name = names[i]; return true; }
+        if (was >= 0 && Native.RegisterHotKey(Window, id, mods[was], codes[was])) Name = names[was];
+        return false;
+    }
 }
 
 // Avvisa quando un download e' davvero finito, da qualsiasi programma
@@ -135,7 +144,7 @@ sealed class Downloads : IDisposable
             {
                 t.Tries++; string name; long total;
                 if (Totals.Find(t.File, out name, out total)) { if (total >= n) t.Total = total; if (name != null) t.Name = name; }
-                if (t.Name.StartsWith("Non confermato") || t.Name.StartsWith("Unconfirmed")) t.Name = "Download in corso";
+                if (t.Name.StartsWith("Non confermato") || t.Name.StartsWith("Unconfirmed")) t.Name = Lang.T("Download in corso", "Downloading");
             }
             if (t.Visible) now.Add(t.Copy());
         }
@@ -303,9 +312,9 @@ partial class NotchWindow
     {
         var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         var icon = new System.Windows.Shapes.Path { Data = (Geometry)host.FindResource("BinIcon"), Width = 16, Height = 16, Fill = new SolidColorBrush(Color.FromRgb(0xA3, 0xA3, 0xAA)), HorizontalAlignment = HorizontalAlignment.Center };
-        var word = new TextBlock { Text = "Svuota", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = icon.Fill, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
+        var word = new TextBlock { Text = Lang.T("Svuota", "Clear"), FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = icon.Fill, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
         sp.Children.Add(icon); sp.Children.Add(word);
-        var b = new Border { Child = sp, Width = 64, Height = 108, CornerRadius = new CornerRadius(16), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Dimentica tutti tranne quelli fissati" };
+        var b = new Border { Child = sp, Width = 64, Height = 108, CornerRadius = new CornerRadius(16), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = Lang.T("Dimentica tutti tranne quelli fissati", "Forget all but the pinned ones") };
         b.MouseEnter += delegate { icon.Fill = word.Foreground = new SolidColorBrush(Coral); b.Background = (Brush)host.FindResource("Card"); };
         b.MouseLeave += delegate { icon.Fill = word.Foreground = new SolidColorBrush(Color.FromRgb(0xA3, 0xA3, 0xAA)); b.Background = Brushes.Transparent; };
         b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; clips.RemoveAll(delegate(Clip c) { return !c.Pin; }); RefreshClips(); };
@@ -325,17 +334,17 @@ partial class NotchWindow
         else if (c.Png != null)
         {
             card.Background = new ImageBrush(c.Thumb) { Stretch = Stretch.UniformToFill };
-            tip = "Immagine";
+            tip = Lang.T("Immagine", "Image");
         }
         else
         {
             var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             sp.Children.Add(new Image { Source = Native.Thumbnail(c.Files[0], 96), Width = 44, Height = 44 });
-            sp.Children.Add(new TextBlock { Text = c.Files.Length > 1 ? c.Files.Length + " file" : Path.GetFileName(c.Files[0].TrimEnd('\\')), FontSize = 11, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 7, 8, 0) });
+            sp.Children.Add(new TextBlock { Text = c.Files.Length > 1 ? c.Files.Length + Lang.T(" file", " files") : Path.GetFileName(c.Files[0].TrimEnd('\\')), FontSize = 11, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 7, 8, 0) });
             card.Child = sp;
             tip = string.Join("\n", c.Files);
         }
-        card.ToolTip = tip + (prefs["appunti.clic"] == "copia" ? "\n\nClic: copia" : "\n\nClic: incolla dove stavi scrivendo") + "" + (c.Png != null ? "   Trascina: tienila a galla" : "") + "   Clic centrale: togli";
+        card.ToolTip = tip + (prefs["appunti.clic"] == "copia" ? Lang.T("\n\nClic: copia", "\n\nClick: copy") : Lang.T("\n\nClic: incolla dove stavi scrivendo", "\n\nClick: paste where you were typing")) + "" + (c.Png != null ? Lang.T("   Trascina: tienila a galla", "   Drag: keep it floating") : "") + Lang.T("   Clic centrale: togli", "   Middle click: remove");
         // Contorno sopra al contenuto, solo al passaggio del mouse
         var edge = new Border { CornerRadius = new CornerRadius(16), BorderBrush = new SolidColorBrush(Lagoon), BorderThickness = new Thickness(1.6), Opacity = 0, Margin = new Thickness(0, 0, 8, 0), IsHitTestVisible = false };
         var g = new Grid(); g.Children.Add(card); g.Children.Add(edge); ClipDots(g, c);
@@ -405,7 +414,7 @@ partial class NotchWindow
     static async Task<string> ReadText(BitmapSource img)
     {
         var engine = Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages();
-        if (engine == null) throw new Exception("Manca il lettore di testo di Windows");
+        if (engine == null) throw new Exception(Lang.T("Manca il lettore di testo di Windows", "The Windows text reader is missing"));
         int w = 0, h = 0;
         var px = await Task.Run(delegate
         {
@@ -442,12 +451,12 @@ partial class NotchWindow
             Drink(img, r.Value, null, true);
             var text = await reading;
             while (flight != null) await Task.Delay(10);
-            if (text.Length == 0) { Fail("Nessun testo trovato"); return; }
+            if (text.Length == 0) { Fail(Lang.T("Nessun testo trovato", "No text found")); return; }
             lastText = text;
             if (testDir == null) { PutClip(new Clip { Text = text }); ownCopy = 0; ClipboardChanged(); }
-            Notice(null, "Testo copiato", "TextIcon");
+            Notice(null, Lang.T("Testo copiato", "Text copied"), "TextIcon");
         }
-        catch (Exception e) { Fail(e.Message.Length < 40 ? e.Message : "Testo non letto"); }
+        catch (Exception e) { Fail(e.Message.Length < 40 ? e.Message : Lang.T("Testo non letto", "Couldn't read the text")); }
         finally { capturing = false; picked = null; HideFromCapture(); }
     }
     string lastText;
@@ -474,7 +483,7 @@ partial class NotchWindow
         foreach (var p in kept) AddVisitor(p);
         // A schermo intero, o mentre stai facendo altro con la notch, arriva in silenzio
         if (fullscreen || open || capturing || Recording || countdown > 0 || flight != null) return;
-        var name = paths.Length > 1 ? paths.Length + " download finiti" : Path.GetFileName(paths[0]);
+        var name = paths.Length > 1 ? paths.Length + Lang.T(" download finiti", " downloads done") : Path.GetFileName(paths[0]);
         var icon = kept.Length == 0 ? null : Native.Thumbnail(kept[kept.Length - 1], 96) as BitmapSource;
         if (kept.Length == 0) { Notice(null, name, "DownIcon"); return; }
         if (icon == null) { Notice(null, name, "FolderIcon"); return; }

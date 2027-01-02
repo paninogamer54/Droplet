@@ -23,12 +23,12 @@ partial class NotchWindow
 {
     bool guiding; Giro tour_; Window ringWindow; Func<BitmapSource> guideEye; Func<Task<List<Cosa>>> guideThings; // guideEye, guideThings: nelle prove
     // Chiede chiaramente di vederlo sullo schermo: si parte subito, senza passare dalla chat
-    static readonly Regex Guides = new Regex(@"^\W*(ehi |ok |senti |scusa |mi )?(puoi )?(guidami|guidarmi|accompagnami|dove (devo |posso |si )?(clicc|premo|premere|schiacc|tocc)\w*|(mostra|indica|fa|fai)(mi|rmi)?( vedere)? (dove|come)|farmi vedere (dove|come)|indicami|aiutami a trovare|non (trovo|riesco a trovare) (il |la |lo |l'|i |le |dove))\b|^\W*(come|dove)\b.*\b(qui|(in|su) quest[oa] (sito|pagina|programma|app|finestra|schermata|gioco))\b", RegexOptions.IgnoreCase);
+    static readonly Regex Guides = new Regex(@"^\W*(ehi |ok |senti |scusa |mi )?(puoi )?(guidami|guidarmi|accompagnami|dove (devo |posso |si )?(clicc|premo|premere|schiacc|tocc)\w*|(mostra|indica|fa|fai)(mi|rmi)?( vedere)? (dove|come)|farmi vedere (dove|come)|indicami|aiutami a trovare|non (trovo|riesco a trovare) (il |la |lo |l'|i |le |dove))\b|^\W*(come|dove)\b.*\b(qui|(in|su) quest[oa] (sito|pagina|programma|app|finestra|schermata|gioco))\b" + @"|" + Lang.Please + @"(guide me|walk me through|show me (where|how)|point me to|where (do|should|can) i (click|press|tap)|help me find|i can'?t find (the |my |where))\b|^\W*(how|where)\b.*\b(here|(in|on) this (site|page|program|app|window|screen|game))\b", RegexOptions.IgnoreCase);
     // "Mostramelo": vale per la domanda di prima
-    static readonly Regex ShowIt = new Regex(@"^\W*((si|sì|ok|no|dai|allora|e)\W+)*(puoi )?(mostramelo|mostrarmelo|fammelo vedere|farmelo vedere|fammi vedere|mostrami|guidami|accompagnami|indicamelo|dove( clicco)?)(\W+(tu|te|sullo schermo|per favore|grazie))*\W*$", RegexOptions.IgnoreCase);
-    static readonly Regex HowTo = new Regex(@"^\W*((ehi|ok|senti|scusa|ciao|vorrei sapere|mi (dici|spieghi|sai dire)|puoi (dirmi|spiegarmi))\W+)*(come (si |lo |la |li |le )?\w+|dove (si |lo |la )?(trov|sta|vad|devo|posso|è|e'|vedo|metto|cambi)\w*|aiutami a|non (trovo|riesco a)|cosa devo (cliccare|premere|fare per))\b", RegexOptions.IgnoreCase);
-    static readonly Regex Elsewhere = new Regex(@"\b(telefon\w*|cellulare|iphone|ipad|android|samsung|tv|televisor\w*|ricett\w*|cucin\w*|come (stai|va|ti chiami|mai)|a parole|spiegami a)\b", RegexOptions.IgnoreCase);
-    static readonly Regex ByHand = new Regex(@"\b(clicc\w+|premi|premere|seleziona|vai (su|in|nel|nella|alla|al)|apri (il|la|le) (menu|men[uù]|scheda|impostazioni|sezione)|scorri|pulsante|men[uù]|nella (sezione|barra)|a mano|manualmente|non posso (clicc|farlo|interag|navig|acced|compil)\w*)\b", RegexOptions.IgnoreCase);
+    static readonly Regex ShowIt = new Regex(@"^\W*((si|sì|ok|no|dai|allora|e)\W+)*(puoi )?(mostramelo|mostrarmelo|fammelo vedere|farmelo vedere|fammi vedere|mostrami|guidami|accompagnami|indicamelo|dove( clicco)?)(\W+(tu|te|sullo schermo|per favore|grazie))*\W*$" + @"|^\W*((yes|yeah|ok|no|so|and|please)\W+)*(can you )?(show me|show it( to me)?|guide me|walk me through( it)?|where( do i click)?)(\W+(on (the |my )?screen|please|thanks))*\W*$", RegexOptions.IgnoreCase);
+    static readonly Regex HowTo = new Regex(@"^\W*((ehi|ok|senti|scusa|ciao|vorrei sapere|mi (dici|spieghi|sai dire)|puoi (dirmi|spiegarmi))\W+)*(come (si |lo |la |li |le )?\w+|dove (si |lo |la )?(trov|sta|vad|devo|posso|è|e'|vedo|metto|cambi)\w*|aiutami a|non (trovo|riesco a)|cosa devo (cliccare|premere|fare per))\b" + @"|^\W*((hey|ok|hi|please|sorry|can you tell me|tell me|do you know)\W+)*(how (do|can|should|would) (i|you|we)|how to|where (is|are|do|can)|help me|i can'?t (find|seem)|what (do|should) i (click|press))\b", RegexOptions.IgnoreCase);
+    static readonly Regex Elsewhere = new Regex(@"\b(telefon\w*|cellulare|iphone|ipad|android|samsung|tv|televisor\w*|ricett\w*|cucin\w*|come (stai|va|ti chiami|mai)|a parole|spiegami a|phone|recipes?|cook\w*|how are you|what'?s your name|in words)\b", RegexOptions.IgnoreCase);
+    static readonly Regex ByHand = new Regex(@"\b(clicc\w+|premi|premere|seleziona|vai (su|in|nel|nella|alla|al)|apri (il|la|le) (menu|men[uù]|scheda|impostazioni|sezione)|scorri|pulsante|men[uù]|nella (sezione|barra)|a mano|manualmente|non posso (clicc|farlo|interag|navig|acced|compil)\w*|click|press|select|go to|open the (menu|tab|settings|section)|scroll|button|menu|manually|by hand|i can'?t (click|do that|interact|navigate|access|fill))\b", RegexOptions.IgnoreCase);
     static bool AskHow(string ask) { return HowTo.IsMatch(ask ?? "") && !Elsewhere.IsMatch(ask ?? ""); }
     bool AppThere { get { var f = searchedFrom; if (f == IntPtr.Zero || f == hwnd) return false; var c = ClassOf(f); return c != "Progman" && c != "WorkerW" && c != "Shell_TrayWnd"; } }
     // La domanda con cui partire, oppure null se non e' il caso
@@ -40,7 +40,7 @@ partial class NotchWindow
     sealed class Giro { public Goccia Drop; public string Ask; public CancellationTokenSource Stop = new CancellationTokenSource(); public IntPtr Front; public List<string> Done = new List<string>(); public bool Next; public string Else; public string Now = ""; public HashSet<string> Before; public string Title; public readonly Dictionary<string, int> Used = new Dictionary<string, int>(); public Grid Face; public TextBlock Words; public Border Badge; public StackPanel Dots; public double W = 170, H = 42; }
     sealed class Passo { public string State, Text, Gesture; public Rect Box = Rect.Empty, Box2 = Rect.Empty; public Cosa What, Other; public bool Unsure { get { return Other != null; } } } // Other: la seconda scelta, quando non e' sicura
 
-    const string GuideWords = "Guidi una persona sul suo PC Windows: le indichi dove cliccare, un passo alla volta, per arrivare a quello che ha chiesto. Ricevi com'è lo schermo adesso e l'elenco delle cose che si vedono, ognuna con un codice, il tipo, il nome e la posizione del centro (x,y da 0 a 1000, da sinistra e dall'alto). Decidi SOLO il prossimo passo, il più diretto. Rispondi SOLO con un oggetto JSON, senza altro testo: {\"motivo\":\"vuole cambiare tema, sta nelle impostazioni\",\"stato\":\"passo\",\"codice\":\"e12\",\"gesto\":\"clic\",\"testo\":\"Clicca su Impostazioni\",\"sicuro\":true}. " +
+    static readonly string GuideWords = (Lang.En ? "Write \"motivo\" and \"testo\" in English, for example Click Settings. " : "") + "Guidi una persona sul suo PC Windows: le indichi dove cliccare, un passo alla volta, per arrivare a quello che ha chiesto. Ricevi com'è lo schermo adesso e l'elenco delle cose che si vedono, ognuna con un codice, il tipo, il nome e la posizione del centro (x,y da 0 a 1000, da sinistra e dall'alto). Decidi SOLO il prossimo passo, il più diretto. Rispondi SOLO con un oggetto JSON, senza altro testo: {\"motivo\":\"vuole cambiare tema, sta nelle impostazioni\",\"stato\":\"passo\",\"codice\":\"e12\",\"gesto\":\"clic\",\"testo\":\"Clicca su Impostazioni\",\"sicuro\":true}. " +
         "motivo: massimo 12 parole, cosa vuole davvero e quale cosa dell'elenco ci porta; attento a non confondere cose simili, per esempio seguire un pacco e spedirne uno. stato: passo se c'è ancora da fare; fatto se dallo schermo si vede che ha già ottenuto quello che voleva; impossibile se da qui non ci si arriva. codice: preso dall'elenco, mai inventato. Solo se la cosa giusta si vede nell'immagine ma non è nell'elenco lascia codice vuoto e aggiungi \"x\" e \"y\" del suo centro, da 0 a 1000. gesto: clic, doppio, destro oppure scrivi se deve digitare qualcosa in un campo: in quel caso testo dice cosa scrivere, per esempio Scrivi qui il codice del pacco. testo: una frase brevissima, massimo 7 parole, che dice cosa fare con il nome che si legge sullo schermo; se è impossibile, di' in massimo 15 parole cosa fare invece. " +
         "sicuro: true se sei certo. Se due cose dell'elenco potrebbero andare bene tutte e due metti false e aggiungi \"codice2\" con la seconda: la persona le vedrà entrambe e sceglierà lei. Meglio ammetterlo che indicare quella sbagliata. " +
         "Accanto ai passi già fatti c'è scritto cosa è successo dopo. Se l'ultimo ha portato nel posto sbagliato, scegli la cosa che riporta indietro (Indietro, Annulla, Chiudi) e in testo scrivi Torna indietro. " +
@@ -52,7 +52,7 @@ partial class NotchWindow
         BuildStage(); guiding = true; var t = tour_ = new Giro { Ask = ask, Front = front }; HideFromCapture();
         var g = t.Drop = Born(delegate { if (tour_ == t) { tour_ = null; guiding = false; HideFromCapture(); } }); g.Shade = .04; HideFromCapture();
         t.Badge = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = new SolidColorBrush(Lagoon), Margin = new Thickness(9, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
-        t.Dots = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(17, 1, 0, 0) }; for (int i = 0; i < 3; i++) t.Dots.Children.Add(new Ellipse { Width = 5, Height = 5, Fill = new SolidColorBrush(Lagoon), Margin = new Thickness(0, 0, 3, 0), RenderTransform = new TranslateTransform() });
+        t.Dots = Thinker(new Thickness(14, 0, 0, 0));
         t.Words = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, LineHeight = 19, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(45, 0, 0, 1) };
         var x = Cross(StopGuide); x.Margin = new Thickness(0, 0, 9, 0); x.VerticalAlignment = VerticalAlignment.Center;
         t.Face = new Grid { Background = Brushes.Transparent, Cursor = Cursors.Hand }; foreach (UIElement e in new UIElement[] { t.Badge, t.Dots, t.Words, x }) t.Face.Children.Add(e);
@@ -62,7 +62,7 @@ partial class NotchWindow
     void StartGuide(string ask, IntPtr front)
     {
         StopGuide(); if (service == null) return; var t = NewGiro(ask, front);
-        GuideSay(t, "Guardo lo schermo…", 0); t.Drop.Body.Go(Middle, NotchBottom + 52, 110, 16); RunGuide(t);
+        GuideSay(t, Lang.T("Guardo lo schermo…", "Looking at the screen…"), 0); t.Drop.Body.Go(Middle, NotchBottom + 52, 110, 16); RunGuide(t);
     }
     void StopGuide() { var t = tour_; if (t == null) return; t.Stop.Cancel(); Ring(Rect.Empty, false); tour_ = null; guiding = false; t.Drop.Return(); HideFromCapture(); }
 
@@ -71,7 +71,7 @@ partial class NotchWindow
     {
         Raise();
         t.Words.Text = text; t.Words.Measure(new Size(300, double.PositiveInfinity)); bool two = t.Words.DesiredSize.Height > 30; t.Words.MaxWidth = 300; t.W = Math.Ceiling(Math.Min(345, t.Words.DesiredSize.Width)) + 40; t.H = two ? 62 : 42; t.Face.Width = t.W; t.Face.Height = t.H; t.Drop.Body.FaceW = t.W; t.Drop.Body.FaceH = t.H; t.Drop.Body.Size(t.W, t.H, two ? 24 : 21);
-        t.Dots.Visibility = step == 0 ? Visibility.Visible : Visibility.Collapsed; Bounce(t.Dots, step == 0); t.Badge.Visibility = step == 0 || step == -2 ? Visibility.Collapsed : Visibility.Visible;
+        t.Dots.Visibility = step == 0 ? Visibility.Visible : Visibility.Collapsed; Think(t.Dots, step == 0); t.Badge.Visibility = step == 0 || step == -2 ? Visibility.Collapsed : Visibility.Visible;
         if (step > 0) { t.Badge.Background = new SolidColorBrush(Lagoon); t.Badge.Child = new TextBlock { Text = step.ToString(), FontSize = 13, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(LagoonDeep), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -1, 0, 0) }; }
         else if (step == -1) { t.Badge.Background = null; var v = new Grid { Width = 18, Height = 18 }; t.Badge.Child = v; Verdict(v, true); }
         t.Words.Margin = new Thickness(step == -2 ? 20 : 45, 0, 0, 1); Flow();
@@ -85,10 +85,10 @@ partial class NotchWindow
         {
             for (int step = 1; step <= 14; step++)
             {
-                await Task.Delay(step == 1 ? 420 : 60); if (tour_ != t) return; if (step > 1) GuideSay(t, "Guardo…", 0);
+                await Task.Delay(step == 1 ? 420 : 60); if (tour_ != t) return; if (step > 1) GuideSay(t, Lang.T("Guardo…", "Looking…"), 0);
                 var p = await NextStep(t); Trace_("scelto: " + p.State + " " + p.Text); if (tour_ != t) return;
                 if (p.State == "accesso") { if (!await SignIn(t)) return; continue; }
-                if (p.State == "fatto") { GuideSay(t, "Fatto", -1); await Task.Delay(1700); break; }
+                if (p.State == "fatto") { GuideSay(t, Lang.T("Fatto", "Done"), -1); await Task.Delay(1700); break; }
                 if (p.State != "passo" || p.Box.IsEmpty) { if (step == 1 && t.Else != null) { StopGuide(); var turn = new Turn { Question = t.Ask, Answer = t.Else, From = service.Id }; talk.Clear(); talk.Add(turn); AddTurn(turn); unread = true; RefreshAi(); RefreshCompact(); return; } GuideSay(t, p.Text, -2); await Task.Delay(Math.Max(4200, p.Text.Length * 85)); break; }
                 if (p.What != null && p.What.Away) { if (!await Scroll(t, p)) { if (tour_ != t) return; continue; } }
                 double k = PxPerDip; var box = new Rect(p.Box.X / k, p.Box.Y / k, p.Box.Width / k, p.Box.Height / k); GuideSay(t, p.Text, step); t.Now = p.What != null ? p.What.Name.TrimEnd('…') : ""; AimGuide(t, box, p.Unsure ? new Rect(p.Box2.X / k, p.Box2.Y / k, p.Box2.Width / k, p.Box2.Height / k) : Rect.Empty); await Task.Delay(260); if (tour_ != t) return; Ring(box, true); var box2 = p.Unsure ? new Rect(p.Box2.X / k, p.Box2.Y / k, p.Box2.Width / k, p.Box2.Height / k) : Rect.Empty; if (p.Unsure) Ring(box2, true, true); Trace_("anello");
@@ -97,7 +97,7 @@ partial class NotchWindow
                 await Calm(); var moved = await Moved(t); t.Done.Add(chosen_ + (did_.Length > 0 ? " (" + did_ + ")" : "") + moved); Trace_("dopo:" + moved); if (++quiet > 20) break;
             }
         }
-        catch (OperationCanceledException) { } catch (AiError e) { why = e.Message; } catch (Exception) { why = "Qualcosa è andato storto"; }
+        catch (OperationCanceledException) { } catch (AiError e) { why = e.Message; } catch (Exception) { why = Lang.T("Qualcosa è andato storto", "Something went wrong"); }
         if (tour_ != t) return; if (why != null) { Ring(Rect.Empty, false); GuideSay(t, why, -2); await Task.Delay(4000); if (tour_ != t) return; } StopGuide();
     }
 
@@ -121,13 +121,13 @@ partial class NotchWindow
             string answer; var ask = q.ToString(); var pic = shot_;
             answer = await Task.Run(async delegate
             {
-                if (s.Local && !await ai.Awake(s, stop)) throw new AiError(s.Name + " non risponde: aprilo e riprova");
+                if (s.Local && !await ai.Awake(s, stop)) throw new AiError(s.Name + Lang.T(" non risponde: aprilo e riprova", " isn't responding: open it and try again"));
                 try { return (await ai.Ask(s, m, new List<Turn>(), ask, stop, GuideWords, pic)).Answer; }
-                catch (AiError e) { if (pic == null || !e.Message.Contains("non vede le immagini")) throw; }
+                catch (AiError e) { if (pic == null || !e.Message.Contains("immagini") && !e.Message.Contains("images")) throw; }
                 return (await ai.Ask(s, m, new List<Turn>(), ask, stop, GuideWords)).Answer; // chi non vede sceglie dall'elenco
             });
             var p = ReadStep(answer, list, whole); if (p != null && p.What != null && t.Used.ContainsKey(p.What.Name) && round == 0) { var again = p.What; list.Remove(again); q.Replace("\n" + again.Id + " | ", "\nx | "); q.Append("\n[\"" + again.Name + "\" è già stato premuto e non basta: scegli un'altra cosa che avvicini all'obiettivo, oppure rispondi fatto se la pagina giusta è questa.]"); continue; }
-            if (p != null) { if (p.What != null) { int n; t.Used.TryGetValue(p.What.Name, out n); t.Used[p.What.Name] = n + 1; } return p; } if (round == 1) throw new AiError("Non capisco dove andare, riprova o cambia modello");
+            if (p != null) { if (p.What != null) { int n; t.Used.TryGetValue(p.What.Name, out n); t.Used[p.What.Name] = n + 1; } return p; } if (round == 1) throw new AiError(Lang.T("Non capisco dove andare, riprova o cambia modello", "Not sure where to go, try again or switch model"));
             q.Append("\n[La risposta di prima non era valida: serve solo il JSON, con un codice che sta nell'elenco.]");
         }
     }
@@ -157,13 +157,13 @@ partial class NotchWindow
     static Passo ReadStep(string answer, List<Cosa> list, Rect whole)
     {
         var m = Regex.Match(answer, @"\{.*\}", RegexOptions.Singleline); if (!m.Success) return null; IDictionary<string, object> o; try { o = new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(m.Value) as IDictionary<string, object>; } catch { return null; } if (o == null) return null;
-        var p = new Passo { State = Text_(o, "stato").ToLowerInvariant(), Text = Text_(o, "testo"), Gesture = Text_(o, "gesto").ToLowerInvariant() }; if (p.State.StartsWith("fatto")) return p; if (p.State.StartsWith("impossib")) { if (p.Text.Length == 0) p.Text = "Da qui non ci arrivo"; if (p.Text.Length > 130) p.Text = p.Text.Substring(0, 129) + "…"; return p; }
+        var p = new Passo { State = Text_(o, "stato").ToLowerInvariant(), Text = Text_(o, "testo"), Gesture = Text_(o, "gesto").ToLowerInvariant() }; if (p.State.StartsWith("fatto")) return p; if (p.State.StartsWith("impossib")) { if (p.Text.Length == 0) p.Text = Lang.T("Da qui non ci arrivo", "Can't get there from here"); if (p.Text.Length > 130) p.Text = p.Text.Substring(0, 129) + "…"; return p; }
         p.State = "passo"; var id = Text_(o, "codice").Trim('[', ']', ' '); p.What = list.Find(delegate(Cosa c) { return c.Id == id; });
         if (p.What != null) p.Box = p.What.Box;
         object sure; if (p.What != null && !p.What.Away && o.TryGetValue("sicuro", out sure) && (sure as bool? == false || (sure as string ?? "").StartsWith("f", StringComparison.OrdinalIgnoreCase)))
         {
             var id2 = Text_(o, "codice2").Trim('[', ']', ' '); var c2 = list.Find(delegate(Cosa c) { return c.Id == id2; });
-            if (c2 != null && c2 != p.What && !c2.Away && c2.Name != p.What.Name) { p.Other = c2; p.Box2 = c2.Box; p.Text = "Uno di questi due: " + Brief(p.What.Name) + " o " + Brief(c2.Name); return p; }
+            if (c2 != null && c2 != p.What && !c2.Away && c2.Name != p.What.Name) { p.Other = c2; p.Box2 = c2.Box; p.Text = Lang.T("Uno di questi due: ", "One of these two: ") + Brief(p.What.Name) + " o " + Brief(c2.Name); return p; }
         }
         if (p.What == null)
         {
@@ -171,13 +171,13 @@ partial class NotchWindow
             Cosa best = null; foreach (var c in list) if (c.Box.Contains(new Point(x, y)) && c.Box.Width * c.Box.Height < 60000 && (best == null || c.Box.Width * c.Box.Height < best.Box.Width * best.Box.Height)) best = c;
             p.What = best; p.Box = best != null ? best.Box : new Rect(Math.Max(0, x - 22), Math.Max(0, y - 22), 44, 44);
         }
-        if (p.Text.Length == 0) p.Text = p.What != null ? "Clicca su " + p.What.Name : "Clicca qui"; if (p.Text.Length > 70) p.Text = p.Text.Substring(0, 69) + "…"; return p;
+        if (p.Text.Length == 0) p.Text = p.What != null ? Lang.T("Clicca su ", "Click ") + p.What.Name : Lang.T("Clicca qui", "Click here"); if (p.Text.Length > 70) p.Text = p.Text.Substring(0, 69) + "…"; return p;
     }
 
     // Davanti a una password la guida si volta dall'altra parte: niente foto all'AI finche' non sei entrato tu
     async Task<bool> SignIn(Giro t)
     {
-        GuideSay(t, "Accedi tu: io non guardo. Poi continuo", -2); t.Drop.Body.Go(Middle, NotchBottom + 52, 88, 15.5); Flow(); var clock = System.Diagnostics.Stopwatch.StartNew(); var s = Grab.Screen; int free = 0;
+        GuideSay(t, Lang.T("Accedi tu: io non guardo. Poi continuo", "You sign in: I'm not looking. Then I'll continue"), -2); t.Drop.Body.Go(Middle, NotchBottom + 52, 88, 15.5); Flow(); var clock = System.Diagnostics.Stopwatch.StartNew(); var s = Grab.Screen; int free = 0;
         while (clock.Elapsed.TotalMinutes < 6)
         {
             await Task.Delay(700); if (tour_ != t) return false; if (pressed == null && (GetAsyncKeyState(0x1B) & 0x8000) != 0) break; var front = Native.GetForegroundWindow(); if (front == IntPtr.Zero || front == hwnd || front == stageHwnd) front = t.Front;
@@ -190,7 +190,7 @@ partial class NotchWindow
     // Quello che serve e' piu' giu': si chiede di scorrere, e appena compare ci si va senza richiedere all'AI
     async Task<bool> Scroll(Giro t, Passo p)
     {
-        bool down = p.Box.Y > 0; GuideSay(t, (down ? "Scorri giù fino a " : "Torna su fino a ") + p.What.Name, 0); t.Dots.Visibility = Visibility.Collapsed; t.Badge.Visibility = Visibility.Visible; t.Badge.Background = new SolidColorBrush(Lagoon); var arrow = new Path { Data = Geometry.Parse(down ? "M4.5,0 L4.5,10 M0,5.5 L4.5,10 L9,5.5" : "M4.5,10 L4.5,0 M0,4.5 L4.5,0 L9,4.5"), Stroke = new SolidColorBrush(LagoonDeep), StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; t.Badge.Child = arrow;
+        bool down = p.Box.Y > 0; GuideSay(t, (down ? Lang.T("Scorri giù fino a ", "Scroll down to ") : Lang.T("Torna su fino a ", "Scroll up to ")) + p.What.Name, 0); t.Dots.Visibility = Visibility.Collapsed; t.Badge.Visibility = Visibility.Visible; t.Badge.Background = new SolidColorBrush(Lagoon); var arrow = new Path { Data = Geometry.Parse(down ? "M4.5,0 L4.5,10 M0,5.5 L4.5,10 L9,5.5" : "M4.5,10 L4.5,0 M0,4.5 L4.5,0 L9,4.5"), Stroke = new SolidColorBrush(LagoonDeep), StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; t.Badge.Child = arrow;
         var nod = new TranslateTransform(); arrow.RenderTransform = nod; nod.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-2, 2, TimeSpan.FromMilliseconds(480)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase() });
         t.Drop.Body.Go(Middle, down ? Floor.Height - 130 : 120, 88, 15.5); Flow(); var clock = System.Diagnostics.Stopwatch.StartNew(); var s = Grab.Screen; Rect last = Rect.Empty;
         while (clock.Elapsed.TotalMinutes < 3)

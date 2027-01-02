@@ -29,7 +29,7 @@ class Shot_
 partial class NotchWindow
 {
     Shot_ shot; // allegata alla prossima domanda
-    const string JustLook = "Spiegami cosa si vede.";
+    static readonly string JustLook = Lang.T("Spiegami cosa si vede.", "Explain what you see.");
 
     void BuildSee()
     {

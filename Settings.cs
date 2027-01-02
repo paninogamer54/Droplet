@@ -17,16 +17,16 @@ partial class NotchWindow
     {
         switch (p)
         {
-            case "Music": return "Musica"; case "Shelf": return "Ripiano"; case "Clip": return "Appunti"; case "Capture": return "Cattura"; case "Timer": return "Timer";
-            case "Controls": return "Controlli"; case "Ai": return "Chat AI"; case "Search": return "Cerca"; default: return "Impostazioni";
+            case "Music": return Lang.T("Musica", "Music"); case "Shelf": return Lang.T("Ripiano", "Shelf"); case "Clip": return Lang.T("Appunti", "Clipboard"); case "Capture": return Lang.T("Cattura", "Capture"); case "Timer": return "Timer";
+            case "Controls": return Lang.T("Controlli", "Controls"); case "Ai": return Lang.T("Chat AI", "AI chat"); case "Search": return Lang.T("Cerca", "Search"); default: return Lang.T("Impostazioni", "Settings");
         }
     }
     static string PageWords(string p)
     {
         switch (p)
         {
-            case "Music": return "canzone brano spotify"; case "Shelf": return "file download"; case "Clip": return "copia incolla cronologia"; case "Capture": return "screenshot foto video registra schermo testo ocr"; case "Timer": return "sveglia cronometro minuti";
-            case "Controls": return "volume audio cuffie casse microfono muto"; case "Ai": return "claude gemini gpt agente assistente"; case "Settings": return "opzioni preferenze"; default: return "";
+            case "Music": return Lang.T("canzone brano spotify", "song track spotify canzone"); case "Shelf": return Lang.T("file download", "files download ripiano"); case "Clip": return Lang.T("copia incolla cronologia", "copy paste history appunti"); case "Capture": return Lang.T("screenshot foto video registra schermo testo ocr", "screenshot photo video record screen text ocr"); case "Timer": return Lang.T("sveglia cronometro minuti", "alarm countdown minutes");
+            case "Controls": return Lang.T("volume audio cuffie casse microfono muto", "volume audio headphones speakers microphone mute"); case "Ai": return Lang.T("claude gemini gpt agente assistente", "claude gemini gpt agent assistant"); case "Settings": return Lang.T("opzioni preferenze", "options preferences"); default: return "";
         }
     }
 
@@ -39,7 +39,7 @@ partial class NotchWindow
     {
         var b = F<Button>("Tab" + name); var icon = (Path)b.Content; var own = icon.Data; var grid = (Geometry)host.FindResource("GridIcon");
         b.ToolTip = PageName(name);
-        b.MouseEnter += delegate { if (page == name && icon.Data != grid) { icon.Data = grid; b.ToolTip = "Tutte le sezioni"; } };
+        b.MouseEnter += delegate { if (page == name && icon.Data != grid) { icon.Data = grid; b.ToolTip = Lang.T("Tutte le sezioni", "All sections"); } };
         b.MouseLeave += delegate { icon.Data = own; b.ToolTip = PageName(name); };
         b.Click += delegate
         {
@@ -50,7 +50,7 @@ partial class NotchWindow
 
     void GoTo(string name)
     {
-        ShowAll(false); SelectPage(name);
+        ShowAll(false); if (name == "Settings") { OpenSettings(-1); return; } SelectPage(name);
         if (name == "Search") StartSearch(); else if (name == "Ai") RefreshAi();
     }
 
@@ -97,147 +97,109 @@ partial class NotchWindow
 
     // ---------- Impostazioni ----------
 
-    class Setting { public string Name, Shape; public int Group; public Button Tile; }
+    // Una riga: un interruttore (Flip), una scelta tra piu' cose (Options) o un pulsante (Do)
+    class Setting
+    {
+        public string Name, Note, Words, Shape; public int Group; public Func<bool> On; public Func<string> Say; public Action Flip, Do; public Func<string> Button_;
+        public string[] Options; public Func<int> At; public Func<int, bool> Pick; // Pick: falso se quei tasti sono gia' di un altro programma
+        public Border Row; public Action Fresh, Spread; // solo mentre la riga si vede
+    }
 
-    static readonly string[] GroupNames = { "Notch", "Avvisi", "Cattura", "File e appunti", "Cerca e AI", "Sezioni" };
-    static readonly string[] GroupIcons = { "WindowIcon", "BellIcon", "CameraIcon", "FolderIcon", "SearchIcon", "GridIcon" };
-    readonly List<Action> settingTiles = new List<Action>();
+    static readonly string[] GroupNames = { "Notch", Lang.T("Avvisi", "Alerts"), Lang.T("Cattura", "Capture"), Lang.T("File e appunti", "Files & clips"), Lang.T("Cerca e AI", "Search & AI"), Lang.T("Sezioni", "Sections"), Lang.T("Informazioni", "About") };
+    static readonly string[] GroupIcons = { "WindowIcon", "BellIcon", "CameraIcon", "FolderIcon", "SearchIcon", "GridIcon", "DropTile" };
     readonly List<Setting> settings = new List<Setting>();
-    readonly Grid[] groups = new Grid[6]; readonly ScrollViewer[] views = new ScrollViewer[6];
     IntPtr hwnd;
-    int settingsGroup = -1; // -1: l'elenco dei gruppi
+    int settingsGroup = -1; // l'ultimo guardato
+
+    // Per aggiungerne una basta una riga qui: compare nel suo gruppo e si trova anche dalla ricerca
+    void Switch(int group, string shape, string name, string note, Func<bool> on, Action flip, string words = null) { settings.Add(new Setting { Group = group, Shape = shape, Name = name, Note = note, On = on, Flip = flip, Words = words }); }
+    void Choice(int group, string shape, string name, string note, string[] options, Func<int> at, Func<int, bool> pick, Func<bool> on = null, string words = null) { settings.Add(new Setting { Group = group, Shape = shape, Name = name, Note = note, Options = options, At = at, Pick = pick, On = on, Words = words }); }
+    void Push(int group, string shape, string name, string note, Func<string> button, Action go, string words = null, Func<string> say = null) { settings.Add(new Setting { Group = group, Shape = shape, Name = name, Note = note, Button_ = button, Do = go, Words = words, Say = say }); }
+    // Due modi di fare la stessa cosa, salvati in una sola voce
+    void Either(int group, string shape, string name, string note, string first, string second, Func<bool> isSecond, Action<bool> set, string words = null) { Choice(group, shape, name, note, new[] { first, second }, delegate { return isSecond() ? 1 : 0; }, delegate(int i) { if (isSecond() != (i == 1)) set(i == 1); return true; }, null, words); }
+    void Keys(int group, string shape, string name, string note, Shortcut key, string saved, Action then = null)
+    {
+        var all = new List<string>(key.Names) { Lang.T("Spenta", "Off") }; int off = key.Names.Length;
+        Choice(group, shape, name, note, all.ToArray(), delegate { return key.Name != null ? Array.IndexOf(key.Names, key.Name) : prefs[saved] == "no" || testDir != null ? off : -1; },
+            delegate(int i) { if (!key.Only(i == off ? -1 : i)) return false; prefs[saved] = key.Name ?? "no"; if (then != null) then(); return true; }, delegate { return key.Name != null; }, Lang.T("scorciatoia tasti tastiera", "shortcut keys keyboard hotkey"));
+    }
 
     void BuildSettings()
     {
-        var index = F<System.Windows.Controls.Primitives.UniformGrid>("Groups");
-        for (int i = 0; i < 6; i++)
+        F<Button>("SettingsEnter").Click += delegate { OpenSettings(-1); };
+
+        Switch(0, "StartIcon", Lang.T("Apri insieme a Windows", "Open with Windows"), null, delegate { return AutoStartOn; }, delegate { AutoStart = !AutoStart; }, Lang.T("avvio accensione", "startup boot"));
+        Choice(0, "GlobeIcon", "Lingua / Language", null, new[] { "Italiano", "English" }, delegate { return Lang.En ? 1 : 0; }, delegate(int i) { if (Lang.En != (i == 1)) ChangeLanguage(); return true; }, null, "inglese italiano english italian");
+        Choice(0, "PointerIcon", Lang.T("Come si apre", "How it opens"), null, new[] { Lang.T("Al passaggio del mouse", "On hover"), Lang.T("Subito, appena la tocchi", "Right away"), Lang.T("Solo con un clic", "Only on click") }, delegate { return prefs["apertura"] == "rapida" ? 1 : prefs["apertura"] == "clic" ? 2 : 0; }, delegate(int i) { prefs["apertura"] = i == 1 ? "rapida" : i == 2 ? "clic" : null; return true; }, null, Lang.T("apertura mouse passaggio", "opening mouse hover"));
+        Switch(0, "WindowIcon", Lang.T("Si assottiglia", "Gets thinner"), Lang.T("Quando una finestra è a tutto schermo", "When a window is maximized"), delegate { return prefs.On("assottiglia"); }, delegate { Flip("assottiglia"); Retarget(); }, Lang.T("finestre grandi sottile", "large windows thin"));
+
+        var mics = new List<string>(KeyNames) { Lang.T("Spento", "Off") };
+        Choice(1, "KeysIcon", Lang.T("Muto rapido", "Quick mute"), Lang.T("Il microfono, da qualsiasi programma", "Your microphone, from any app"), mics.ToArray(), delegate { return hotkey != null ? Array.IndexOf(KeyNames, hotkey) : prefs["scorciatoia"] == "no" || testDir != null ? KeyNames.Length : -1; }, PickMute, delegate { return hotkey != null; }, Lang.T("scorciatoia tasti microfono", "shortcut keys microphone"));
+        Switch(1, "MicOffIcon", Lang.T("Avviso muto nei giochi", "Mute alert in games"), Lang.T("Anche a schermo intero", "In full screen too"), delegate { return prefs.On("muto.schermointero"); }, delegate { Flip("muto.schermointero"); Retarget(); }, Lang.T("microfono", "microphone"));
+        Switch(1, "TimerIcon", Lang.T("Suono a fine timer", "Sound when time's up"), null, delegate { return prefs.On("suono"); }, delegate { Flip("suono"); });
+        Switch(1, "SparkIcon", Lang.T("Agenti AI al lavoro", "AI agents at work"), Lang.T("Ti dice quando hanno finito", "Tells you when they're done"), delegate { return prefs.On("agenti"); }, delegate { Flip("agenti"); WatchAgents(); }, "claude code codex");
+
+        Keys(2, "CameraIcon", Lang.T("Foto rapida", "Quick photo"), null, shotKey, "scorciatoia.foto");
+        Keys(2, "TextIcon", Lang.T("Testo rapido", "Quick text"), Lang.T("Copia le scritte che vedi", "Copies the text you see"), textKey, "scorciatoia.testo");
+        Switch(2, "MicIcon", Lang.T("Voce nei video", "Voice in videos"), Lang.T("Registra anche il microfono", "Records your microphone too"), delegate { return prefs["video.voce"] == "si"; }, delegate { prefs["video.voce"] = prefs["video.voce"] == "si" ? null : "si"; });
+        Switch(2, "TimerIcon", Lang.T("Conto alla rovescia", "Countdown"), Lang.T("3, 2, 1 prima di un video", "3, 2, 1 before a video"), delegate { return prefs.On("video.conto"); }, delegate { Flip("video.conto"); });
+        Switch(2, "DownIcon", Lang.T("Salva le foto", "Save photos"), Lang.T("Nella cartella Immagini", "In your Pictures folder"), delegate { return prefs.On("foto.salva"); }, delegate { Flip("foto.salva"); });
+        settings[settings.Count - 1].Say = delegate { return prefs.On("foto.salva") ? Lang.T("Nella cartella Immagini", "In your Pictures folder") : Lang.T("Restano solo negli appunti", "They stay on the clipboard only"); };
+        Push(2, "FolderIcon", Lang.T("Le tue catture", "Your captures"), null, delegate { return Lang.T("Apri la cartella", "Open folder"); }, delegate { if (testDir == null) OpenCaptures(); });
+
+        Switch(3, "DownIcon", Lang.T("Download nel ripiano", "Downloads on the shelf"), null, delegate { return prefs.On("download"); }, delegate { Flip("download"); WatchDownloads(); });
+        Switch(3, "SparkIcon", Lang.T("File pronto", "File ready"), Lang.T("Te lo porge quando devi allegare", "Hands it to you when you attach"), delegate { return ReadyOn; }, delegate { Flip("file.pronto"); prefs["file.abitudini"] = null; }); // riaccendendola si riparte da capo
+        Either(3, "ClipIcon", Lang.T("Clic su un appunto", "Clicking a clip"), null, Lang.T("Incolla subito", "Pastes right away"), Lang.T("Copia soltanto", "Copies only"), delegate { return prefs["appunti.clic"] == "copia"; }, delegate(bool b) { prefs["appunti.clic"] = b ? "copia" : null; RefreshClips(); });
+
+        Keys(4, "SearchIcon", Lang.T("Apri Cerca", "Open Search"), null, searchKey, "scorciatoia.cerca", SearchHint);
+        Keys(4, "ChatIcon", Lang.T("Apri la chat", "Open the chat"), null, chatKey, "scorciatoia.ai");
+        Choice(4, "PenIcon", Lang.T("AI sul testo", "AI on text"), Lang.T("Selezionalo e premi", "Select it and press"), new[] { Lang.T("Ctrl due volte", "Ctrl twice"), "Ctrl+Alt+R", Lang.T("Spenta", "Off") }, delegate { var p = prefs["scorciatoia.testi"]; return p == null || p == "doppio" ? 0 : p == "no" ? 2 : 1; }, PickEdit, delegate { return prefs["scorciatoia.testi"] != "no"; }, Lang.T("scorciatoia tasti correggi traduci", "shortcut keys fix translate"));
+        Either(4, "TextIcon", Lang.T("Dove appare il testo corretto", "Where fixed text shows up"), null, Lang.T("Accanto al testo", "Next to the text"), Lang.T("Nella notch", "In the notch"), delegate { return !prefs.On("testi.accanto"); }, delegate(bool b) { Flip("testi.accanto"); });
+        Push(4, "KeyIcon", Lang.T("Chiave per l'AI", "AI key"), null, delegate { return Lang.T("Gestisci", "Manage"); }, delegate { CloseSettings(); if (testDir == null) Soon(420, delegate { StartChat(); EnterKey(true); }); }, "claude gemini gpt api");
+
+        foreach (var n in AllPages)
         {
-            int g = i;
-            index.Children.Add(GroupCard(g));
-            groups[g] = new Grid(); var v = views[g] = new ScrollViewer { Content = groups[g], Visibility = Visibility.Collapsed, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false }; F<Grid>("GroupPages").Children.Add(v);
-            v.PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e) { if (v.ScrollableHeight <= 1 || (e.Delta < 0 ? v.VerticalOffset >= v.ScrollableHeight - 1 : v.VerticalOffset <= 1)) return; e.Handled = true; lastStep = DateTime.Now; v.ScrollToVerticalOffset(v.VerticalOffset - e.Delta * .6); };
-            v.ScrollChanged += delegate { bool more = v.ScrollableHeight - v.VerticalOffset > 2; if (more != (v.OpacityMask != null)) v.OpacityMask = more ? below : null; };
+            if (n == "Settings") continue; var name = n;
+            settings.Add(new Setting { Group = 5, Shape = SectionShape(name), Name = PageName(name), Words = Lang.T("sezione visibile nascondi mostra", "section visible hide show"), On = delegate { return prefs.On("sezione." + name); }, Flip = delegate { Flip("sezione." + name); ApplySections(); } });
         }
-        F<Button>("SettingsBack").Click += delegate { ShowSettings(-1); };
 
-        Tile(0, 0, "StartIcon", "Avvio", delegate { return AutoStartOn; }, delegate { return AutoStartOn ? "Insieme a Windows" : "Lo apri tu"; }, delegate { AutoStart = !AutoStart; });
-        Tile(0, 1, "PointerIcon", "Apertura", delegate { return true; }, OpenLabel, delegate
-        {
-            prefs["apertura"] = prefs["apertura"] == null ? "clic" : prefs["apertura"] == "clic" ? "rapida" : null;
-        });
-        Tile(0, 2, "WindowIcon", "Finestre grandi", delegate { return prefs.On("assottiglia"); }, delegate { return prefs.On("assottiglia") ? "Si assottiglia" : "Resta uguale"; }, delegate { Flip("assottiglia"); Retarget(); });
-        Tile(0, 3, "DropTile", "Droplet " + Version, delegate { return true; }, delegate { return newer != null ? "Aggiorna alla " + newer.Number : "Pagina su GitHub"; }, delegate { if (newer != null) Offer(); else if (testDir == null) launch("https://github.com/paninogamer54/Droplet", ""); });
+        Push(6, "DropTile", Lang.T("Aggiornamento", "Update"), Lang.T("Hai la ", "You have ") + Version, delegate { return newer != null ? Lang.T("Installa la ", "Install ") + newer.Number : Lang.T("Controlla", "Check"); }, delegate { if (newer != null) { CloseSettings(); Soon(420, Offer); } else if (testDir == null) CheckNow(); }, Lang.T("versione aggiorna", "version update"), delegate { return Lang.T("Hai la ", "You have ") + Version + checkSaid; });
+        Switch(6, "BellIcon", Lang.T("Avvisami delle nuove versioni", "Tell me about new versions"), null, delegate { return UpdatesOn; }, delegate { Flip("aggiornamenti"); });
+        Push(6, "SparkIcon", Lang.T("Cosa c'è di nuovo", "What's new"), null, delegate { return Lang.T("Leggi", "Read"); }, delegate { CloseSettings(); Soon(420, delegate { TellNews(true); }); }, Lang.T("novità", "news changelog"));
+        Push(6, "GlobeIcon", Lang.T("Pagina su GitHub", "GitHub page"), null, delegate { return Lang.T("Apri", "Open"); }, delegate { if (testDir == null) launch("https://github.com/paninogamer54/Droplet", ""); });
+    }
+    static string SectionShape(string p) { switch (p) { case "Music": return "NoteIcon"; case "Shelf": return "FolderIcon"; case "Clip": return "ClipIcon"; case "Capture": return "CameraIcon"; case "Timer": return "TimerIcon"; case "Controls": return "ControlsIcon"; case "Ai": return "ChatIcon"; default: return "SearchIcon"; } }
 
-        Tile(0, 4, "DownIcon", "Nuove versioni", delegate { return UpdatesOn; }, delegate { return UpdatesOn ? "Te lo dico io" : "Non controllo"; }, delegate { Flip("aggiornamenti"); });
-        Tile(0, 5, "SparkIcon", "Cosa c'è di nuovo", delegate { return true; }, delegate { return "Nella " + Version; }, delegate { TellNews(true); });
-        Tile(1, 0, "KeysIcon", "Muto rapido", delegate { return hotkey != null; }, delegate { return hotkey ?? (prefs["scorciatoia"] == "no" ? "Spento" : "Tasti occupati"); }, NextHotkey);
-        Tile(1, 1, "MicOffIcon", "Avviso muto", delegate { return prefs.On("muto.schermointero"); }, delegate { return prefs.On("muto.schermointero") ? "Anche nei giochi" : "Non nei giochi"; }, delegate { Flip("muto.schermointero"); Retarget(); });
-        Tile(1, 2, "TimerIcon", "Fine timer", delegate { return prefs.On("suono"); }, delegate { return prefs.On("suono") ? "Con suono" : "In silenzio"; }, delegate { Flip("suono"); });
-        Tile(1, 3, "SparkIcon", "Agenti al lavoro", delegate { return prefs.On("agenti"); }, delegate { return prefs.On("agenti") ? "Nella notch" : "Nascosti"; }, delegate { Flip("agenti"); WatchAgents(); });
-
-        Tile(2, 0, "CameraIcon", "Foto rapida", delegate { return shotKey.Name != null; }, delegate { return shotKey.Label(prefs["scorciatoia.foto"]); }, delegate { prefs["scorciatoia.foto"] = shotKey.Next(); });
-        Tile(2, 1, "TextIcon", "Testo rapido", delegate { return textKey.Name != null; }, delegate { return textKey.Label(prefs["scorciatoia.testo"]); }, delegate { prefs["scorciatoia.testo"] = textKey.Next(); });
-        Tile(2, 2, "MicIcon", "Voce nei video", delegate { return prefs["video.voce"] == "si"; }, delegate { return prefs["video.voce"] == "si" ? "PC e microfono" : "Solo suoni del PC"; }, delegate { prefs["video.voce"] = prefs["video.voce"] == "si" ? null : "si"; });
-        Tile(2, 3, "TimerIcon", "Prima del video", delegate { return prefs.On("video.conto"); }, delegate { return prefs.On("video.conto") ? "Conta 3, 2, 1" : "Parte subito"; }, delegate { Flip("video.conto"); });
-
-        Tile(3, 0, "DownIcon", "Download", delegate { return prefs.On("download"); }, delegate { return prefs.On("download") ? "Vanno nel ripiano" : "Ignorati"; }, delegate { Flip("download"); WatchDownloads(); });
-        Tile(3, 1, "ClipIcon", "Clic sugli appunti", delegate { return true; }, delegate { return prefs["appunti.clic"] == "copia" ? "Copia soltanto" : "Incolla subito"; }, delegate { prefs["appunti.clic"] = prefs["appunti.clic"] == "copia" ? null : "copia"; RefreshClips(); });
-        Tile(3, 2, "CameraIcon", "Salva le foto", delegate { return prefs.On("foto.salva"); }, delegate { return prefs.On("foto.salva") ? "In Immagini" : "Solo negli appunti"; }, delegate { Flip("foto.salva"); });
-        Tile(3, 3, "FolderIcon", "Le tue catture", delegate { return true; }, delegate { return "Apri la cartella"; }, OpenCaptures);
-
-        Tile(4, 0, "SearchIcon", "Tasti per cercare", delegate { return searchKey.Name != null; }, delegate { return searchKey.Label(prefs["scorciatoia.cerca"]); }, delegate { prefs["scorciatoia.cerca"] = searchKey.Next(); SearchHint(); });
-        Tile(4, 1, "ChatIcon", "Tasti per la chat", delegate { return chatKey.Name != null; }, delegate { return chatKey.Label(prefs["scorciatoia.ai"]); }, delegate { prefs["scorciatoia.ai"] = chatKey.Next(); });
-        Tile(4, 2, "PenIcon", "AI sul testo", delegate { return prefs["scorciatoia.testi"] != "no"; }, delegate { return EditKeyLabel; }, NextEditKey);
-        Tile(4, 3, "KeyIcon", "Chiave per l'AI", delegate { return true; }, delegate { return "Aggiungine una"; }, delegate { if (testDir == null) { StartChat(); EnterKey(true); } });
-        Tile(3, 4, "SparkIcon", "File pronto", delegate { return ReadyOn; }, delegate { return ReadyOn ? "Quando devi allegare" : "Spento"; }, delegate { Flip("file.pronto"); prefs["file.abitudini"] = null; }); // riaccendendola si riparte da capo
-        Tile(4, 4, "PenIcon", "Testo corretto", delegate { return true; }, delegate { return prefs.On("testi.accanto") ? "Accanto al testo" : "Nella notch"; }, delegate { Flip("testi.accanto"); });
-        SectionsTile();
-        ShowSettings(-1);
+    bool PickMute(int i)
+    {
+        if (i == KeyNames.Length) { if (hotkey != null && hwnd != IntPtr.Zero) Native.UnregisterHotKey(hwnd, 1); hotkey = null; prefs["scorciatoia"] = "no"; return true; }
+        if (testDir != null || hwnd == IntPtr.Zero) { hotkey = KeyNames[i]; return true; } if (hotkey == KeyNames[i]) return true;
+        int was = Array.IndexOf(KeyNames, hotkey); if (was >= 0) Native.UnregisterHotKey(hwnd, 1); hotkey = null;
+        if (!TryHotkey(i)) { if (was >= 0) TryHotkey(was); return false; } prefs["scorciatoia"] = hotkey; return true;
+    }
+    bool PickEdit(int i)
+    {
+        var was = prefs["scorciatoia.testi"]; prefs["scorciatoia.testi"] = i == 0 ? "doppio" : i == 2 ? "no" : "Ctrl+Alt+R"; if (testDir != null) return true; LoadEditKey();
+        if (i != 1 || editKey.Name == "Ctrl+Alt+R") return true; prefs["scorciatoia.testi"] = was; LoadEditKey(); return false;
     }
 
-    Button GroupCard(int g)
+    // Le scritte nascono con la finestra: Droplet si chiude e torna subito, gia' nell'altra lingua
+    void ChangeLanguage()
     {
-        var sp = new StackPanel { Margin = new Thickness(13, 0, 6, 0), Orientation = Orientation.Horizontal };
-        sp.Children.Add(new Path { Data = Icon(GroupIcons[g]), Width = 16, Height = 16, Fill = new SolidColorBrush(Lagoon), VerticalAlignment = VerticalAlignment.Center });
-        sp.Children.Add(new TextBlock { Text = GroupNames[g], FontSize = 12.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(9, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
-        var b = new Button { Style = (Style)host.FindResource("Soft"), Width = double.NaN, Height = 50, Margin = new Thickness(3, 2, 3, 2), Content = sp, Background = (Brush)host.FindResource("Card"), HorizontalContentAlignment = HorizontalAlignment.Left };
-        b.Click += delegate { ShowSettings(g); };
-        return b;
-    }
-
-    void ShowSettings(int g)
-    {
-        bool deeper = g > settingsGroup; settingsGroup = g;
-        F<System.Windows.Controls.Primitives.UniformGrid>("Groups").Visibility = g < 0 ? Visibility.Visible : Visibility.Collapsed;
-        F<Grid>("GroupView").Visibility = g < 0 ? Visibility.Collapsed : Visibility.Visible;
-        for (int i = 0; i < 6; i++) views[i].Visibility = i == g ? Visibility.Visible : Visibility.Collapsed;
-        if (g >= 0) F<Button>("SettingsBack").ToolTip = "Torna ai gruppi";
-        FrameworkElement now = g < 0 ? (FrameworkElement)F<System.Windows.Controls.Primitives.UniformGrid>("Groups") : F<Grid>("GroupView");
-        var t = new TranslateTransform(); now.RenderTransform = t; now.Opacity = 0; Fade(now, 1, 170, 0);
-        t.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(deeper ? 16 : -16, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-        RefreshSettings();
+        prefs["lingua"] = Lang.En ? "it" : "en"; prefs["testi.lingue"] = null; if (prefs["scorciatoia.cerca"] != null) prefs["scorciatoia.cerca"] = Lang.En ? prefs["scorciatoia.cerca"].Replace("Space", "Spazio") : prefs["scorciatoia.cerca"].Replace("Spazio", "Space"); if (testDir != null) return;
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(typeof(NotchWindow).Assembly.Location, "--riapri") { UseShellExecute = false }); Close();
     }
 
     void Flip(string key) { prefs.Set(key, !prefs.On(key)); }
     void FlipThink() { ai.Think = !ai.Think; prefs["ai.ragiona"] = ai.Think ? "si" : null; }
     bool AutoStartOn { get { return testDir == null && AutoStart; } }
-    string OpenLabel() { return prefs["apertura"] == "clic" ? "Solo con un clic" : prefs["apertura"] == "rapida" ? "Subito" : "Al passaggio"; }
+    string OpenLabel() { return prefs["apertura"] == "clic" ? Lang.T("Solo con un clic", "Only on click") : prefs["apertura"] == "rapida" ? Lang.T("Subito", "Right away") : Lang.T("Al passaggio", "On hover"); }
     double OpenDelay { get { return prefs["apertura"] == "clic" ? double.MaxValue : prefs["apertura"] == "rapida" ? 90 : 260; } }
 
     static TextBlock Text(string s, double size, FontWeight weight)
     {
         return new TextBlock { Text = s, FontSize = size, FontWeight = weight };
     }
-
-    // Per aggiungerne una basta una riga in BuildSettings: compare nel suo gruppo e si trova anche dalla ricerca
-    void Tile(int group, int slot, string shape, string name, Func<bool> on, Func<string> state, Action click)
-    {
-        var icon = new Path { Width = 16, Height = 16, Data = Icon(shape), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var value = Text("", 12, FontWeights.Normal);
-        value.Foreground = new SolidColorBrush(Color.FromRgb(0x98, 0x98, 0x9F)); value.TextTrimming = TextTrimming.CharacterEllipsis;
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(40, 0, 6, 1) };
-        words.Children.Add(Text(name, 13, FontWeights.SemiBold));
-        words.Children.Add(value);
-        var g = new Grid();
-        g.Children.Add(icon); g.Children.Add(words);
-        var b = new Button { Style = (Style)host.FindResource("Soft"), Width = 171, Height = 50, Content = g, Background = (Brush)host.FindResource("Card"), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, HorizontalAlignment = slot % 2 == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, slot / 2 * 58, 0, 0) };
-        b.Click += delegate { click(); RefreshSettings(); };
-        groups[group].Children.Add(b);
-        settings.Add(new Setting { Name = name, Shape = shape, Group = group, Tile = b });
-        settingTiles.Add(delegate
-        {
-            icon.Fill = new SolidColorBrush(on() ? Lagoon : Color.FromRgb(0x6A, 0x6A, 0x70));
-            value.Text = state();
-        });
-    }
-
-    // Quali sezioni si vedono: quelle spente spariscono dalla rotella e dalla griglia
-    void SectionsTile()
-    {
-        var cells = new System.Windows.Controls.Primitives.UniformGrid { Columns = 4, Margin = new Thickness(-3, -2, -3, -2) };
-        groups[5].Children.Add(cells);
-        foreach (var n in AllPages)
-        {
-            if (n == "Settings") continue;
-            var name = n;
-            var icon = new Path { Width = 16, Height = 16, Data = IconOf(name), HorizontalAlignment = HorizontalAlignment.Center };
-            var label = new TextBlock { Text = PageName(name), FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
-            var sp = new StackPanel(); sp.Children.Add(icon); sp.Children.Add(label);
-            var b = new Button { Style = (Style)host.FindResource("Soft"), Width = double.NaN, Height = 50, Margin = new Thickness(3, 2, 3, 2), Content = sp };
-            b.Click += delegate { Flip("sezione." + name); ApplySections(); ShowSettings(5); };
-            cells.Children.Add(b);
-            settingTiles.Add(delegate
-            {
-                bool on = prefs.On("sezione." + name);
-                b.Background = on ? new SolidColorBrush(LagoonDeep) : (Brush)host.FindResource("Card");
-                icon.Fill = label.Foreground = new SolidColorBrush(on ? Lagoon : Color.FromRgb(0x6A, 0x6A, 0x70));
-                b.ToolTip = on ? "Visibile: clicca per nasconderla" : "Nascosta: clicca per mostrarla";
-            });
-        }
-        settings.Add(new Setting { Name = "Sezioni visibili", Shape = "GridIcon", Group = 5 });
-    }
-
-    void RefreshSettings() { if (ai != null) foreach (var r in settingTiles) r(); }
 
     // ---------- Sezioni e impostazioni dalla ricerca ----------
 
@@ -250,22 +212,22 @@ partial class NotchWindow
         {
             if (p == "Search") continue;
             var name = p; double s = Match(Plain(PageName(p)), Plain(PageWords(p)), q);
-            if (s > 0) l.Add(new Hit { Name = PageName(p), Path = "droplet:" + p, Where = "Sezione di Droplet", Own = IconOf(p), Score = s + 1, Go = delegate { OpenPage(name); GoTo(name); } });
+            if (s > 0) l.Add(new Hit { Name = PageName(p), Path = "droplet:" + p, Where = Lang.T("Sezione di Droplet", "Droplet section"), Own = IconOf(p), Score = s + 1, Go = delegate { if (name != "Settings") OpenPage(name); GoTo(name); } });
         }
         foreach (var a in Doable)
         {
             var one = a; double s = Match(Plain(a[0]), a[1], q);
-            if (s > 0) l.Add(new Hit { Name = a[0], Path = "droplet:fai:" + a[0], Where = "Azione di Droplet", Own = Icon(a[2]), Score = s + .5, Go = delegate { if (one[2] == "InkIcon") PickColor(); else SeeScreen(); } });
+            if (s > 0) l.Add(new Hit { Name = a[0], Path = "droplet:fai:" + a[0], Where = Lang.T("Azione di Droplet", "Droplet action"), Own = Icon(a[2]), Score = s + .5, Go = delegate { if (one[2] == "InkIcon") PickColor(); else SeeScreen(); } });
         }
         foreach (var x in settings)
         {
-            var one = x; double s = Match(Plain(x.Name), "", q);
-            if (s > 0) l.Add(new Hit { Name = x.Name, Path = "droplet:imp:" + x.Name, Where = "Impostazioni di Droplet › " + GroupNames[x.Group], Own = Icon(x.Shape), Score = s, Go = delegate { OpenPage("Settings"); GoTo("Settings"); ShowSettings(one.Group); Flash(one.Tile); } });
+            var one = x; double s = Match(Plain(x.Name), Plain(x.Words ?? ""), q);
+            if (s > 0) l.Add(new Hit { Name = x.Name, Path = "droplet:imp:" + x.Name, Where = Lang.T("Impostazioni di Droplet › ", "Droplet settings › ") + GroupNames[x.Group], Own = Icon(x.Shape), Score = s, Go = delegate { OpenSettings(one.Group, one); } });
         }
         l.Sort(delegate(Hit a, Hit b) { return b.Score.CompareTo(a.Score); });
         return l.Count > 2 ? l.GetRange(0, 2) : l;
     }
-    static readonly string[][] Doable = { new[] { "Contagocce", "colore colori pipetta hex", "InkIcon" }, new[] { "Chiedi sullo schermo", "vedi immagine domanda ai", "AreaIcon" } };
+    static readonly string[][] Doable = { new[] { Lang.T("Contagocce", "Color picker"), Lang.T("colore colori pipetta hex", "color colors eyedropper hex"), "InkIcon" }, new[] { Lang.T("Chiedi sullo schermo", "Ask about the screen"), Lang.T("vedi immagine domanda ai", "see image question ai"), "AreaIcon" } };
     static string Plain(string s)
     {
         var b = new System.Text.StringBuilder();
@@ -283,10 +245,4 @@ partial class NotchWindow
         return w.Length == 0 ? 0 : s / w.Length;
     }
     void OpenPage(string p) { holdUntil = DateTime.Now.AddSeconds(4); SetOpen(true); }
-    void Flash(Button b)
-    {
-        if (b == null) return;
-        var from = new SolidColorBrush(Color.FromRgb(0x1F, 0x6B, 0x5A)); b.Background = from;
-        from.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(((SolidColorBrush)host.FindResource("Card")).Color, TimeSpan.FromMilliseconds(1100)) { BeginTime = TimeSpan.FromMilliseconds(350) });
-    }
 }

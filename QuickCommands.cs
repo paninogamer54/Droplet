@@ -20,11 +20,11 @@ partial class NotchWindow
     // Serve un segno chiaro che si parla di tempo: "timer", "min", "alle". Un numero da solo resta il nome di un file
     static bool TimerAsk(string q, DateTime now, out TimeSpan time, out string name, out string when)
     {
-        time = TimeSpan.Zero; name = null; when = null; q = Regex.Replace(q.Trim(), @"\s+", " ").Replace('’', '\''); Match m; bool cmd;
+        time = TimeSpan.Zero; name = null; when = null; q = Lang.Timer(q) ?? q; q = Regex.Replace(q.Trim(), @"\s+", " ").Replace('’', '\''); Match m; bool cmd;
         if ((m = TimerClock.Match(q)).Success && (m.Groups["cmd"].Success || m.Groups["at"].Success))
         {
             var at = now.Date.AddHours(int.Parse(m.Groups["h"].Value)).AddMinutes(int.Parse(m.Groups["m"].Value)); bool later = at <= now; if (later) at = at.AddDays(1);
-            time = at - now; when = (later ? "Domani alle " : "Alle ") + at.ToString("H:mm");
+            time = at - now; when = (later ? Lang.T("Domani alle ", "Tomorrow at ") : Lang.T("Alle ", "At ")) + at.ToString("H:mm");
         }
         else if ((m = TimerHalf.Match(q)).Success) time = TimeSpan.FromMinutes(30);
         else if ((m = TimerHours.Match(q)).Success)
@@ -38,13 +38,13 @@ partial class NotchWindow
         }
         else return false;
         if (time < TimeSpan.FromSeconds(1) || time > TimeSpan.FromHours(24)) return false;
-        name = Regex.Replace(m.Groups["rest"].Value.Trim(' ', ',', ':', '-'), @"^(?:per (?:il |la |lo |l'|i |le )?|di |che )", "", Loose).Trim(); if (name.Length > 40) name = name.Substring(0, 40).Trim(); name = name.Length == 0 ? null : char.ToUpper(name[0]) + name.Substring(1);
+        name = Regex.Replace(m.Groups["rest"].Value.Trim(' ', ',', ':', '-'), @"^(?:per (?:il |la |lo |l'|i |le )?|di |che |to |for (?:the |my )?|about )", "", Loose).Trim(); if (name.Length > 40) name = name.Substring(0, 40).Trim(); name = name.Length == 0 ? null : char.ToUpper(name[0]) + name.Substring(1);
         return true;
     }
     static string Spoken(TimeSpan t)
     {
         int h = (int)t.TotalHours, m = t.Minutes, s = t.Seconds; var l = new List<string>();
-        if (h > 0) l.Add(h == 1 ? "1 ora" : h + " ore"); if (m > 0) l.Add(m == 1 ? "1 minuto" : m + " minuti"); if (s > 0 && h == 0) l.Add(s == 1 ? "1 secondo" : s + " secondi"); return string.Join(" e ", l.ToArray());
+        if (h > 0) l.Add(h == 1 ? Lang.T("1 ora", "1 hour") : h + Lang.T(" ore", " hours")); if (m > 0) l.Add(m == 1 ? Lang.T("1 minuto", "1 minute") : m + Lang.T(" minuti", " minutes")); if (s > 0 && h == 0) l.Add(s == 1 ? Lang.T("1 secondo", "1 second") : s + Lang.T(" secondi", " seconds")); return string.Join(Lang.T(" e ", " and "), l.ToArray());
     }
 
     string timerName; // "Pasta": si legge mentre va e quando suona
@@ -65,7 +65,7 @@ partial class NotchWindow
         foreach (var c in clips)
         {
             if (c.Text == null) continue; var head = c.Text.Length > 20000 ? c.Text.Substring(0, 20000) : c.Text; var p = Plain(head); if (!Array.TrueForAll(words, delegate(string w) { return p.Contains(w); })) continue;
-            var one = c; l.Add(new Hit { Name = Around(OneLine(head), q.Split(' ')[0]), Path = "droplet:copiato:" + c.Key.GetHashCode(), Where = (c.Pin ? "Fissato" : "Copiato prima") + (prefs["appunti.clic"] == "copia" ? " · Invio lo copia" : " · Invio lo incolla"), Own = Icon(c.Pin ? "PinIcon" : "ClipIcon"), Score = c.Pin ? 2 : 1, Go = delegate { GiveClip(one); } });
+            var one = c; l.Add(new Hit { Name = Around(OneLine(head), q.Split(' ')[0]), Path = "droplet:copiato:" + c.Key.GetHashCode(), Where = (c.Pin ? Lang.T("Fissato", "Pinned") : Lang.T("Copiato prima", "Copied earlier")) + (prefs["appunti.clic"] == "copia" ? Lang.T(" · Invio lo copia", " · Enter copies it") : Lang.T(" · Invio lo incolla", " · Enter pastes it")), Own = Icon(c.Pin ? "PinIcon" : "ClipIcon"), Score = c.Pin ? 2 : 1, Go = delegate { GiveClip(one); } });
             if (l.Count == 2) break;
         }
         return l;
@@ -78,7 +78,7 @@ partial class NotchWindow
     {
         foreach (var h in ClipHits(q)) { int at = h.Score > 1 ? 0 : Math.Min(2, found.Count); found.Insert(at, h); }
         TimeSpan t; string name, when; if (!TimerAsk(q, DateTime.Now, out t, out name, out when)) return;
-        found.Insert(0, new Hit { Name = (when ?? "Timer " + Spoken(t)) + (name != null ? ": " + name : ""), Path = "droplet:timer:" + q, Where = timerActive ? "Invio lo avvia al posto di quello in corso" : "Invio lo avvia", Own = Icon("TimerIcon"), Score = 200, Go = delegate
+        found.Insert(0, new Hit { Name = (when ?? "Timer " + Spoken(t)) + (name != null ? ": " + name : ""), Path = "droplet:timer:" + q, Where = timerActive ? Lang.T("Invio lo avvia al posto di quello in corso", "Enter starts it instead of the current one") : Lang.T("Invio lo avvia", "Enter starts it"), Own = Icon("TimerIcon"), Score = 200, Go = delegate
         {
             TimeSpan left; string n, w; if (!TimerAsk(q, DateTime.Now, out left, out n, out w)) return; StartTimer(left, n); Notice(null, n ?? (w ?? Spoken(left)), "TimerIcon");
         } });

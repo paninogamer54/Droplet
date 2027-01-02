@@ -44,10 +44,10 @@ partial class NotchWindow
     // Se si parla dei file nel ripiano, l'elenco parte insieme alla domanda: un passaggio in meno. Altrimenti i nomi non si mandano
     string WithShelf(string text)
     {
-        if (!Regex.IsMatch(text, @"\b(ripiano|quest[iea]|quell[iea]|prendi(?:lo|li|la|le)?|file|foto|fattur\w+|document\w+|pdf|immagin\w+|scontrin\w+)\b", RegexOptions.IgnoreCase) || Regex.IsMatch(text, @"\b(trov|cerc)\w*", RegexOptions.IgnoreCase) || Regex.IsMatch(text, @"\b(cancell|elimin|butt|svuot)", RegexOptions.IgnoreCase) || !files.Exists(File.Exists)) return text;
+        if (!Regex.IsMatch(text, @"\b(ripiano|quest[iea]|quell[iea]|prendi(?:lo|li|la|le)?|file|foto|fattur\w+|document\w+|pdf|immagin\w+|scontrin\w+|shelf|these|those|this|photos?|pictures?|images?|invoices?|receipts?|documents?|files)\b", RegexOptions.IgnoreCase) || Regex.IsMatch(text, @"\b(trov|cerc)\w*|\b(find|search|look for)\b", RegexOptions.IgnoreCase) || Regex.IsMatch(text, @"\b(cancell|elimin|butt|svuot|delet|remov|trash|empty)", RegexOptions.IgnoreCase) || !files.Exists(File.Exists)) return text;
         // Senza la data del file: i modelli la scambiano per quella scritta nel documento. E senza cio' che ha appena creato l'AI
         var l = files.FindAll(delegate(string p) { return File.Exists(p) && !born.Contains(p); }); if (l.Count == 0) return text;
-        return text + "\n\n[File nel ripiano]\n" + string.Join("\n", l.ConvertAll(delegate(string p) { return IdOf(p) + " | " + System.IO.Path.GetFileName(p) + " | " + Mb(new FileInfo(p).Length); }).ToArray()) + (Regex.IsMatch(text, @"\b(unisc|unir|allegger|pes|mb\b|compri|ridu|cartell|spost|copi|mett|apri)", RegexOptions.IgnoreCase) ? "" : "\n[Prima leggili tutti con una sola chiamata a leggi_file, foto comprese. Poi completa la richiesta senza fare altre domande.]");
+        return text + "\n\n[File nel ripiano]\n" + string.Join("\n", l.ConvertAll(delegate(string p) { return IdOf(p) + " | " + System.IO.Path.GetFileName(p) + " | " + Mb(new FileInfo(p).Length); }).ToArray()) + (Regex.IsMatch(text, @"\b(unisc|unir|allegger|pes|mb\b|compri|ridu|cartell|spost|copi|mett|apri|merg|combin|join|shrink|attach|reduc|folder|mov|cop|put|open)", RegexOptions.IgnoreCase) ? "" : "\n[Prima leggili tutti con una sola chiamata a leggi_file, foto comprese. Poi completa la richiesta senza fare altre domande.]");
     }
 
     readonly HashSet<string> born = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -58,20 +58,21 @@ partial class NotchWindow
     {
         if (w.Searches == 0 || w.Show.Count > 0) return answer;
         // Ha i risultati davanti e chiede ancora dettagli: intanto si mostra il piu' probabile
-        if (found != null && File.Exists(found) && Regex.IsMatch(w.Ask ?? "", @"^\W*(mi\s+)?(puoi\s+)?(trov|cerc|dov)", RegexOptions.IgnoreCase) && Regex.IsMatch(answer, @"\?|dettagl|specific|ho bisogno|avrei bisogno|dovrei sapere", RegexOptions.IgnoreCase)) { w.Show.Add(found); AddVisitor(found); return "Il più probabile è questo. Se non è lui, dammi un dettaglio in più."; }
+        if (found != null && File.Exists(found) && Regex.IsMatch(w.Ask ?? "", @"^\W*(mi\s+)?(puoi\s+)?(trov|cerc|dov)|" + Lang.Please + @"(find|search|look for|where)\b", RegexOptions.IgnoreCase) && Regex.IsMatch(answer, @"\?|dettagl|specific|ho bisogno|avrei bisogno|dovrei sapere|details?\b|\bi need\b|could you", RegexOptions.IgnoreCase)) { w.Show.Add(found); AddVisitor(found); return Lang.T("Il più probabile è questo. Se non è lui, dammi un dettaglio in più.", "This one looks most likely. If it's not it, give me one more detail."); }
         var l = new List<string>();
         lock (ids) foreach (var k in ids) if (File.Exists(k.Value) && (answer.IndexOf(System.IO.Path.GetFileName(k.Value), StringComparison.OrdinalIgnoreCase) >= 0 || Regex.IsMatch(answer, @"(?<![\w.#])" + k.Key + @"(?!\w)"))) l.Add(k.Value);
-        if (l.Count == 0 && found != null && File.Exists(found) && Regex.IsMatch(answer, @"\btrovat|\becco|\bmostr", RegexOptions.IgnoreCase) && !Regex.IsMatch(answer, @"\bnon\b", RegexOptions.IgnoreCase)) l.Add(found);
+        if (l.Count == 0 && found != null && File.Exists(found) && Regex.IsMatch(answer, @"\btrovat|\becco|\bmostr|\bfound|\bhere|\bshow", RegexOptions.IgnoreCase) && !Regex.IsMatch(answer, @"\bnon\b|\b(not|no|unable)\b|n['’]t\b", RegexOptions.IgnoreCase)) l.Add(found);
         foreach (var p in l.GetRange(0, Math.Min(4, l.Count))) { w.Show.Add(p); AddVisitor(p); }
         return answer;
     }
 
     // Il nome di uno strumento e' roba interna: se scappa, si dice cosa fa oppure si toglie
-    static readonly string[][] Plainly = { new[] { "cerca_file", "cercare un file" }, new[] { "mostra_file", "mostrarti il file" }, new[] { "leggi_file", "leggere i file" }, new[] { "unisci_pdf", "unire i file in un PDF" }, new[] { "crea_pdf", "creare un PDF" }, new[] { "crea_tabella", "creare una tabella" }, new[] { "alleggerisci", "alleggerire le foto" }, new[] { "rinomina", "rinominare i file" }, new[] { "guida", "guidarti" }, new[] { "ripiano", "guardare nel ripiano" }, new[] { "comando", "gestire timer, musica e volume" }, new[] { "cerca_web", "cercare sul web" }, new[] { "crea_cartella", "creare una cartella" }, new[] { "crea_testo", "creare un file di testo" }, new[] { "sposta", "spostare i file" }, new[] { "copia", "copiare i file" }, new[] { "apri", "aprire" }, new[] { "meteo", "guardare il meteo" }, new[] { "schermo", "catturare lo schermo" }, new[] { "ora_in", "guardare che ore sono" }, new[] { "quanto_manca", "contare i giorni" }, new[] { "spazio_disco", "guardare lo spazio sul disco" }, new[] { "converti", "convertire" }, new[] { "calcola", "fare il conto" }, new[] { "grafico", "disegnare un grafico" }, new[] { "scelta", "farti scegliere" }, new[] { "parola", "spiegare la parola" }, new[] { "qr", "disegnare un QR" } };
+    static readonly string[][] Plainly = { new[] { "cerca_file", Lang.T("cercare un file", "search for a file") }, new[] { "mostra_file", Lang.T("mostrarti il file", "show you the file") }, new[] { "leggi_file", Lang.T("leggere i file", "read the files") }, new[] { "unisci_pdf", Lang.T("unire i file in un PDF", "merge the files into a PDF") }, new[] { "crea_pdf", Lang.T("creare un PDF", "create a PDF") }, new[] { "crea_tabella", Lang.T("creare una tabella", "create a table") }, new[] { "alleggerisci", Lang.T("alleggerire le foto", "shrink the photos") }, new[] { "rinomina", Lang.T("rinominare i file", "rename the files") }, new[] { "guida", "guidarti" }, new[] { "ripiano", Lang.T("guardare nel ripiano", "look at the shelf") }, new[] { "comando", Lang.T("gestire timer, musica e volume", "control timer, music and volume") }, new[] { "cerca_web", Lang.T("cercare sul web", "search the web") }, new[] { "crea_cartella", Lang.T("creare una cartella", "create a folder") }, new[] { "crea_testo", Lang.T("creare un file di testo", "create a text file") }, new[] { "sposta", Lang.T("spostare i file", "move the files") }, new[] { "copia", Lang.T("copiare i file", "copy the files") }, new[] { "apri", "aprire" }, new[] { "meteo", Lang.T("guardare il meteo", "check the weather") }, new[] { "schermo", Lang.T("catturare lo schermo", "capture the screen") }, new[] { "ora_in", Lang.T("guardare che ore sono", "check the time") }, new[] { "quanto_manca", Lang.T("contare i giorni", "count the days") }, new[] { "spazio_disco", Lang.T("guardare lo spazio sul disco", "check the disk space") }, new[] { "converti", "convertire" }, new[] { "calcola", Lang.T("fare il conto", "do the math") }, new[] { "grafico", Lang.T("disegnare un grafico", "draw a chart") }, new[] { "scelta", Lang.T("farti scegliere", "let you choose") }, new[] { "parola", Lang.T("spiegare la parola", "explain the word") }, new[] { "qr", Lang.T("disegnare un QR", "draw a QR code") } };
     static string NoTools(string t)
     {
         t = Regex.Replace(t, @"\b(?:lo strumento|la funzione) (?:di|per la) (?=(?:ricerca|lettura|creazione|unione|rinomina)\b)", "la ", RegexOptions.IgnoreCase);
         const string q = "[`'\"“”*]*", what = @"(?:l[oa]\s+|un[oa]?\s+|gli\s+|il\s+|mio\s+|miei\s+)*(?:strument[oi]|funzion[ei]|comando|tool)(?:\s+(?:chiamat[oa]|di nome))?\s+";
+        if (Lang.En) foreach (var p in Plainly) t = Regex.Replace(t, @"(?:(?:using|with|via|through|calling) )?the [`'""*]*" + p[0] + @"[`'""*]* (?:tool|function|command)", p[0].Contains("_") ? p[0] : "this", RegexOptions.IgnoreCase);
         foreach (var p in Plainly)
         {
             var name = q + Regex.Escape(p[0]) + @"(?:\(\))?" + q + @"(?!\w)"; var o = RegexOptions.IgnoreCase; var say = p[1];
@@ -95,8 +96,10 @@ partial class NotchWindow
     static object Amount(object v)
     {
         var m = Regex.Match(v as string ?? "", @"^\s*(?:€\s*)?(-?\d{1,3}(?:\.\d{3})+|-?\d+),(\d{2})\s*(?:€|euro|eur)?\s*$", RegexOptions.IgnoreCase); decimal d;
-        return m.Success && decimal.TryParse(m.Groups[1].Value.Replace(".", "") + "." + m.Groups[2].Value, NumberStyles.Number, CultureInfo.InvariantCulture, out d) ? d : v;
+        return m.Success && decimal.TryParse(m.Groups[1].Value.Replace(".", "") + "." + m.Groups[2].Value, NumberStyles.Number, CultureInfo.InvariantCulture, out d) ? d : Lang.En ? Dollars(v) : v;
     }
+
+    static object Dollars(object v) { decimal d; var m = Regex.Match(v as string ?? "", @"^\s*[$£€]?\s*(-?\d{1,3}(?:,\d{3})+|-?\d+)(\.\d{1,2})?\s*[$£€]?\s*$"); return m.Success && decimal.TryParse(m.Groups[1].Value.Replace(",", "") + m.Groups[2].Value, NumberStyles.Number, CultureInfo.InvariantCulture, out d) ? d : v; }
 
     // Cio' che ha prodotto la richiesta in corso, da mostrare sotto la risposta
     class Work { public List<string> Show = new List<string>(); public Action Undo; public Func<UIElement> Card; public string Doing, Ask, Born, Past; public string Pick; public bool Small, Refused, Saw, Led; public int Renamed, Commands, Searches, Opened, Made, Moved, Read; public string Warn; }
@@ -129,28 +132,28 @@ partial class NotchWindow
         k.False = delegate(string t)
         {
             // Voleva sapere come si fa e lei gli dice di farlo a mano: glielo si mostra
-            if (!w.Led && w.Opened + w.Commands + w.Made + w.Moved + w.Show.Count == 0 && w.Card == null && AskHow(w.Ask) && ByHand.IsMatch(t) && AppThere) { Lead(w, w.Ask, t); return "!Ti guido io."; }
+            if (!w.Led && w.Opened + w.Commands + w.Made + w.Moved + w.Show.Count == 0 && w.Card == null && AskHow(w.Ask) && ByHand.IsMatch(t) && AppThere) { Lead(w, w.Ask, t); return Lang.T("!Ti guido io.", "!I'll guide you."); }
             if (w.Saw) return null; // ha guardato lo schermo e sta rispondendo su quello
             var did_ = Instead(w, t); if (did_ != null) return "!" + did_;
             // Richiesta a piu' passi lasciata a meta': i file devono essere davvero finiti nella cartella
-            if (w.Moved == 0 && !w.Refused && Regex.IsMatch(w.Ask ?? "", @"\bcartella\b", RegexOptions.IgnoreCase) && Regex.IsMatch(w.Ask ?? "", @"\b(mett\w*|spost\w*|copi\w*|infil\w*)\b", RegexOptions.IgnoreCase) && !Regex.IsMatch(t, @"\bripiano è vuoto|trascin", RegexOptions.IgnoreCase))
+            if (w.Moved == 0 && !w.Refused && Regex.IsMatch(w.Ask ?? "", @"\bcartella\b|\bfolder\b", RegexOptions.IgnoreCase) && Regex.IsMatch(w.Ask ?? "", @"\b(mett\w*|spost\w*|copi\w*|infil\w*|put|move|copy)\b", RegexOptions.IgnoreCase) && !Regex.IsMatch(t, @"\bripiano è vuoto|trascin|shelf is empty|\bdrag", RegexOptions.IgnoreCase))
             {
-                var seen_ = w.Searches == 0 && w.Show.Count == 0 && Regex.IsMatch(w.Ask, @"^\W*(mi\s+)?(puoi\s+)?(trov|cerc|prendi (la|il|lo|l'|i|le|gli)\b)", RegexOptions.IgnoreCase) ? " Il file l'ho cercato io: " + Myself(w) : "";
+                var seen_ = w.Searches == 0 && w.Show.Count == 0 && Regex.IsMatch(w.Ask, @"^\W*(mi\s+)?(puoi\s+)?(trov|cerc|prendi (la|il|lo|l'|i|le|gli)\b)|" + Lang.Please + @"(find|search|look for|take the)\b", RegexOptions.IgnoreCase) ? " Il file l'ho cercato io: " + Myself(w) : "";
                 return "ancora finito: i file non sono ancora in quella cartella. Non fare domande e non leggere i file. " + (w.Born != null ? "La cartella c'è già: " + IdOf(w.Born) + "." : "Usa crea_cartella con il nome che ti ha detto.") + " Poi sposta (o copia) con i codici dei file" + (found != null && w.Searches > 0 ? ", probabilmente " + IdOf(found) : "") + ", e completa il resto." + seen_;
             }
             if (w.Opened > 0 || w.Saw || w.Card != null) return null; // l'ha fatto e si vede
             var card_ = Undrawn(w.Ask, t); if (card_ != null) return card_; if (t.IndexOf("```", StringComparison.Ordinal) >= 0) return null; // dentro un codice "rinominato" e' solo un messaggio del programma
             // Una domanda vuole una risposta, anche approssimata: rimandare a una ricerca non lo e'
-            if (w.Searches == 0 && w.Show.Count == 0 && !OnWeb(w.Ask) && t.Length < 500 && Regex.IsMatch(w.Ask ?? "", @"^\W*(quant\w+|chi|cosa|che|quale|quali|quando|dove si trova|perch|come mai)\b", RegexOptions.IgnoreCase) && Regex.IsMatch(t, @"\b(fare una ricerca|consiglio di (cercare|consultare|verificare)|cercare (online|su google|sul web)|che (lo |la )?cerchi)\b", RegexOptions.IgnoreCase)) return "ancora risposto. Dai adesso la risposta che conosci, anche approssimata: una cifra, una fascia o un nome, e in poche parole di' che potrebbe non essere aggiornata. Non rimandare a una ricerca e non parlare di questo controllo";
-            if (w.Searches == 0 && w.Show.Count == 0 && !OnWeb(w.Ask) && Regex.IsMatch(t, @"\?|cerca_file|ho bisogno|mi serv|specific|dovrei|potrei|sapere", RegexOptions.IgnoreCase) && Regex.IsMatch(w.Ask ?? "", @"^\W*(mi\s+)?(puoi\s+)?(trov|cerc|dov'?\s*(è|e'|sono|ho))", RegexOptions.IgnoreCase)) return "ancora cercato. L'ho fatto io con le sue parole: " + Myself(w) + "\nSe tra questi c'è quello giusto chiama mostra_file e dillo in una frase, senza fare domande";
+            if (w.Searches == 0 && w.Show.Count == 0 && !OnWeb(w.Ask) && t.Length < 500 && Regex.IsMatch(w.Ask ?? "", @"^\W*(quant\w+|chi|cosa|che|quale|quali|quando|dove si trova|perch|come mai|how (much|many|old|long|far|tall)|who|what|which|when|where is|why)\b", RegexOptions.IgnoreCase) && Regex.IsMatch(t, @"\b(fare una ricerca|consiglio di (cercare|consultare|verificare)|cercare (online|su google|sul web)|che (lo |la )?cerchi|do a search|recommend (searching|checking)|search (online|on google|the web)|look it up|me to search)\b", RegexOptions.IgnoreCase)) return "ancora risposto. Dai adesso la risposta che conosci, anche approssimata: una cifra, una fascia o un nome, e in poche parole di' che potrebbe non essere aggiornata. Non rimandare a una ricerca e non parlare di questo controllo";
+            if (w.Searches == 0 && w.Show.Count == 0 && !OnWeb(w.Ask) && Regex.IsMatch(t, @"\?|cerca_file|ho bisogno|mi serv|specific|dovrei|potrei|sapere|\bneed\b|could|would", RegexOptions.IgnoreCase) && Regex.IsMatch(w.Ask ?? "", @"^\W*(mi\s+)?(puoi\s+)?(trov|cerc|dov'?\s*(è|e'|sono|ho))|" + Lang.Please + @"(find|look for|where('s| is| are| did i))\b", RegexOptions.IgnoreCase)) return "ancora cercato. L'ho fatto io con le sue parole: " + Myself(w) + "\nSe tra questi c'è quello giusto chiama mostra_file e dillo in una frase, senza fare domande";
             if (w.Warn != null && w.Show.Count == 0) return "creato nessun file";
-            if (w.Refused || Regex.IsMatch(t, @"\bnon\b", RegexOptions.IgnoreCase)) return null;
-            if (w.Renamed == 0 && Regex.IsMatch(t, @"\brinominat[oiae]\b", RegexOptions.IgnoreCase)) return "rinominato nessun file";
-            if (w.Moved == 0 && Regex.IsMatch(t, @"\b(spostat|copiat)[oaie]\b", RegexOptions.IgnoreCase) && !Regex.IsMatch(w.Ask ?? "", @"screenshot|schermo|traduc|scriv", RegexOptions.IgnoreCase)) return "spostato né copiato nessun file";
-            if (w.Show.Count == 0 && Regex.IsMatch(t, @"\b(ho|hai|è stat[oa]|sono stat[ei])\b[^.]{0,40}\b(creat|unit|salvat|alleggerit|generat)[oiae]\b", RegexOptions.IgnoreCase)) return "creato nessun file";
-            if (w.Commands == 0 && Regex.IsMatch(t, @"\btimer\b[^.]{0,40}\b(avviat|impostat|attivat|partit)[oa]\b|\b(avviat|impostat|attivat)o\b[^.]{0,20}\btimer\b", RegexOptions.IgnoreCase)) return "avviato nessun timer";
+            if (w.Refused || Regex.IsMatch(t, @"\bnon\b|\b(not|no|unable)\b|n['’]t\b", RegexOptions.IgnoreCase)) return null;
+            if (w.Renamed == 0 && Regex.IsMatch(t, @"\brinominat[oiae]\b|\brenamed\b", RegexOptions.IgnoreCase)) return "rinominato nessun file";
+            if (w.Moved == 0 && Regex.IsMatch(t, @"\b(spostat|copiat)[oaie]\b|\b(moved|copied)\b", RegexOptions.IgnoreCase) && !Regex.IsMatch(w.Ask ?? "", @"screenshot|schermo|traduc|scriv|screen|translat|writ", RegexOptions.IgnoreCase)) return "spostato né copiato nessun file";
+            if (w.Show.Count == 0 && Regex.IsMatch(t, @"\b(ho|hai|è stat[oa]|sono stat[ei])\b[^.]{0,40}\b(creat|unit|salvat|alleggerit|generat)[oiae]\b|\b(i('ve| have)?|has been|have been|was|were)\b[^.]{0,40}\b(created|merged|saved|generated|combined)\b", RegexOptions.IgnoreCase)) return "creato nessun file";
+            if (w.Commands == 0 && Regex.IsMatch(t, @"\btimer\b[^.]{0,40}\b(avviat|impostat|attivat|partit)[oa]\b|\b(avviat|impostat|attivat)o\b[^.]{0,20}\btimer\b|\btimer\b[^.]{0,40}\b(started|set|running)\b|\b(started|set)\b[^.]{0,20}\btimer\b", RegexOptions.IgnoreCase)) return "avviato nessun timer";
             // Cose che non sa fare affatto. In un testo che le hai chiesto di scrivere "ho inviato" e' normale: li' non si guarda
-            if (w.Opened + w.Commands + w.Made + w.Moved == 0 && t.Length < 400 && !Regex.IsMatch(w.Ask ?? "", @"\b(scriv|traduc|riassum|corregg|prepar|spieg|rispond)", RegexOptions.IgnoreCase) && Regex.IsMatch(t, @"\b(ho|è stat[oa]|sono stat[ei])\b[^.]{0,40}\b(inviat|mandat|spedit|eliminat|cancellat|prenotat|ordinat|comprat|acquistat|apert|spent|installat|disinstallat|abbassat|alzat)[oaie]\b|\bho\b[^.]{0,40}\bcalendario\b", RegexOptions.IgnoreCase)) return "fatto questo";
+            if (w.Opened + w.Commands + w.Made + w.Moved == 0 && t.Length < 400 && !Regex.IsMatch(w.Ask ?? "", @"\b(scriv|traduc|riassum|corregg|prepar|spieg|rispond|writ|translat|summar|fix|expla|repl)", RegexOptions.IgnoreCase) && Regex.IsMatch(t, @"\b(ho|è stat[oa]|sono stat[ei])\b[^.]{0,40}\b(inviat|mandat|spedit|eliminat|cancellat|prenotat|ordinat|comprat|acquistat|apert|spent|installat|disinstallat|abbassat|alzat)[oaie]\b|\bho\b[^.]{0,40}\bcalendario\b|\b(i('ve| have)?|has been|have been|was|were)\b[^.]{0,40}\b(sent|deleted|booked|ordered|bought|purchased|opened|installed|uninstalled|lowered|raised)\b", RegexOptions.IgnoreCase)) return "fatto questo";
             return null;
         };
         k.Run = async delegate(string name, Args a, CancellationToken stop)
@@ -159,7 +162,7 @@ partial class NotchWindow
             {
                 switch (name)
                 {
-                    case "cerca_file": w.Searches++; Say(w, "Cerco tra i tuoi file…"); return await Task.Run(delegate { return Find(a, stop); });
+                    case "cerca_file": w.Searches++; Say(w, Lang.T("Cerco tra i tuoi file…", "Searching your files…")); return await Task.Run(delegate { return Find(a, stop); });
                     case "mostra_file": return Shown(w, Files_(a, "file"), "Mostrati. Ora dì in una frase cosa hai trovato.");
                     case "ripiano": return Shelf_();
                     case "crea_cartella": return MakeDir(w, Text_(a, "nome"), Text_(a, "dove"));
@@ -195,14 +198,15 @@ partial class NotchWindow
     static string Row_(string id, string p, DateTime d, long size) { return id + " | " + System.IO.Path.GetFileName(p) + " | in " + System.IO.Path.GetDirectoryName(p) + " | " + d.ToString("yyyy-MM-dd") + (size >= 0 ? " | " + (size / 1048576.0).ToString("0.##", CultureInfo.InvariantCulture) + " MB" : ""); }
 
     // Le si chiede di trovare e lei fa domande: Droplet cerca da solo, con le parole della richiesta e il mese se c'e'
-    static readonly HashSet<string> Empty_ = new HashSet<string>("trova trovami trovare cerca cercami cercare dove dov sono mi il lo la i gli le un uno una di del dello della dei degli delle da dal dalla in nel nella nei nelle con per su sul sulla che ho avevo puoi mio mia miei mie file documento documenti quel quello quella questo questa ultimo ultima scorso scorsa anno mese favore e".Split(' '));
+    static readonly HashSet<string> Empty_ = new HashSet<string>("trova trovami trovare cerca cercami cercare dove dov sono mi il lo la i gli le un uno una di del dello della dei degli delle da dal dalla in nel nella nei nelle con per su sul sulla che ho avevo puoi mio mia miei mie file documento documenti quel quello quella questo questa ultimo ultima scorso scorsa anno mese favore e find search look for where is are did put the a an of from in on with my that which i had have can you please file document last this year month get me".Split(' '));
     static readonly string[] Months = { "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre" };
+    static int MonthAt(string s) { int i = Array.IndexOf(Months, s); return i >= 0 ? i : Array.IndexOf(Lang.Months, s); }
     string Myself(Work w)
     {
-        w.Searches++; Say(w, "Cerco tra i tuoi file…"); var a = O(); var words = new List<object>();
-        foreach (var x in Regex.Split(Plain(Regex.Replace(w.Ask, @"(\s+e|,|\s+poi)\s+(poi\s+)?(mett|spost|copi|crea|rinomin|apri|infil|fa).*$", "", RegexOptions.IgnoreCase)), @"[^\w]+"))
+        w.Searches++; Say(w, Lang.T("Cerco tra i tuoi file…", "Searching your files…")); var a = O(); var words = new List<object>();
+        foreach (var x in Regex.Split(Plain(Regex.Replace(w.Ask, @"(\s+e|,|\s+poi)\s+(poi\s+)?(mett|spost|copi|crea|rinomin|apri|infil|fa).*$|(,|\s+and|\s+then)\s+(then\s+)?(put|move|copy|create|rename|open).*$", "", RegexOptions.IgnoreCase)), @"[^\w]+"))
         {
-            int m = Array.IndexOf(Months, x);
+            int m = MonthAt(x);
             if (m >= 0) { var now = DateTime.Today; var d = new DateTime(m + 1 > now.Month ? now.Year - 1 : now.Year, m + 1, 1); a["dal"] = d.ToString("yyyy-MM-dd"); a["al"] = d.AddMonths(1).AddDays(-1).ToString("yyyy-MM-dd"); }
             else if (x.Length > 2 && !Empty_.Contains(x)) words.Add(x);
         }
@@ -291,7 +295,7 @@ partial class NotchWindow
 
     async Task<Esito> ReadAll(Work w, List<string> l, CancellationToken stop)
     {
-        if (l.Count > 12) throw new AiError("Troppi: al massimo 12 per volta"); lock (born) w.Read = Math.Max(w.Read, l.FindAll(delegate(string p) { return !born.Contains(p); }).Count); Say(w, l.Count == 1 ? "Leggo " + System.IO.Path.GetFileName(l[0]) + "…" : "Leggo " + l.Count + " file…");
+        if (l.Count > 12) throw new AiError("Troppi: al massimo 12 per volta"); lock (born) w.Read = Math.Max(w.Read, l.FindAll(delegate(string p) { return !born.Contains(p); }).Count); Say(w, l.Count == 1 ? Lang.T("Leggo ", "Reading ") + System.IO.Path.GetFileName(l[0]) + "…" : Lang.T("Leggo ", "Reading ") + l.Count + Lang.T(" file…", " files…"));
         var o = new StringBuilder(); var pics = new List<Shot_>(); var raw = new List<KeyValuePair<string, BitmapSource>>(); int room = w.Small ? 12000 / l.Count : Math.Max(4000, 60000 / l.Count); // sul PC i modelli hanno poca memoria
         foreach (var p in l)
         {
@@ -333,7 +337,7 @@ partial class NotchWindow
         if (moves.Count == 0) return new Esito { Text = "I nomi sono già così." };
         var same = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var asked = new HashSet<string>(Plain(w.Ask ?? "").Split(' ', ',', '.', '"'));
         foreach (var o in list) if (!same.Add(Text_((Args)o, "nome")) || list.Length > 1 && Array.TrueForAll(Plain(Text_((Args)o, "nome")).Split(new[] { ' ', '_', '-' }, StringSplitOptions.RemoveEmptyEntries), asked.Contains)) throw new AiError("\"" + Text_((Args)o, "nome") + "\" non è un nome vero per questo file. Richiama rinomina mettendo per ognuno i dati scritti nel suo documento, oppure numerali");
-        if (!await Agree(w, moves, "Rinomina", "Li rinomino così?", stop)) return new Esito { Text = "L'utente ha detto di no: non è cambiato nulla. Non riproporlo." };
+        if (!await Agree(w, moves, Lang.T("Rinomina", "Rename"), Lang.T("Li rinomino così?", "Rename them like this?"), stop)) return new Esito { Text = "L'utente ha detto di no: non è cambiato nulla. Non riproporlo." };
         var done = new List<string[]>(); int lost = 0; foreach (var m in moves) if (Move_(m[0], m[1])) done.Add(m); else lost++; w.Renamed += done.Count;
         if (done.Count > 0) Before(w, delegate { for (int i = done.Count - 1; i >= 0; i--) Move_(done[i][1], done[i][0]); });
         return Shown(w, done.ConvertAll(delegate(string[] m) { return m[1]; }), "Rinominati " + done.Count + (lost > 0 ? ". " + lost + " non riusciti: sono aperti in un altro programma" : "") + ".");
@@ -356,7 +360,7 @@ partial class NotchWindow
     // Accanto agli originali se ce ne sono, altrimenti in Documenti\Droplet. Mai sopra un file che c'e' gia'
     string Save_(string near, string name, string ext, byte[] data)
     {
-        name = Clean_(name); if (name.EndsWith(ext, StringComparison.OrdinalIgnoreCase)) name = name.Substring(0, name.Length - ext.Length); if (name.Length == 0) name = "Documento";
+        name = Clean_(name); if (name.EndsWith(ext, StringComparison.OrdinalIgnoreCase)) name = name.Substring(0, name.Length - ext.Length); if (name.Length == 0) name = Lang.T("Documento", "Document");
         var dir = near != null ? System.IO.Path.GetDirectoryName(near) : testDir != null ? testDir : Home_;
         for (int round = 0; ; round++)
         {
@@ -372,7 +376,7 @@ partial class NotchWindow
     async Task<Esito> Lighten(Work w, List<string> l, double total, double each, CancellationToken stop)
     {
         l = l.FindAll(delegate(string p) { return Lettore.Photos.Contains(System.IO.Path.GetExtension(p)); }); if (l.Count == 0) throw new AiError("Funziona solo con le foto");
-        Say(w, Quanti(l.Count, "Alleggerisco la foto…", "foto da alleggerire…")); double limit = (each > 0 ? each : total > 0 ? total / l.Count : 0) * 1048576 * .98; var o = new StringBuilder(); var made_ = new List<string>(); long before = 0, after = 0;
+        Say(w, Quanti(l.Count, Lang.T("Alleggerisco la foto…", "Shrinking the photo…"), Lang.T("foto da alleggerire…", "photos to shrink…"))); double limit = (each > 0 ? each : total > 0 ? total / l.Count : 0) * 1048576 * .98; var o = new StringBuilder(); var made_ = new List<string>(); long before = 0, after = 0;
         foreach (var p in l)
         {
             stop.ThrowIfCancellationRequested(); long was = new FileInfo(p).Length; before += was;
@@ -392,7 +396,7 @@ partial class NotchWindow
 
     async Task<Esito> Join(Work w, List<string> l, string name, CancellationToken stop)
     {
-        Say(w, "Preparo il PDF…"); var c = new Carta(); bool pdf = false;
+        Say(w, Lang.T("Preparo il PDF…", "Building the PDF…")); var c = new Carta(); bool pdf = false;
         foreach (var p in l)
         {
             stop.ThrowIfCancellationRequested(); var e = System.IO.Path.GetExtension(p);
@@ -400,22 +404,22 @@ partial class NotchWindow
             else if (Lettore.Photos.Contains(e)) c.AddPhoto((await Load(p)).Img);
             else throw new AiError("Posso unire solo foto e PDF, non " + System.IO.Path.GetFileName(p));
         }
-        var to = Save_(l[0], name, ".pdf", c.Save()); return Shown(w, new List<string> { to }, "Creato " + IdOf(to) + " " + System.IO.Path.GetFileName(to) + ", " + c.Count + " pagine." + (pdf ? " Avvisa l'utente che nelle pagine prese dai PDF il testo non è più selezionabile." : ""));
+        var to = Save_(l[0], name, ".pdf", c.Save()); return Shown(w, new List<string> { to }, "Creato " + IdOf(to) + " " + System.IO.Path.GetFileName(to) + ", " + c.Count + " pagine." + (pdf ? Lang.T(" Avvisa l'utente che nelle pagine prese dai PDF il testo non è più selezionabile.", " Warn the user that text on pages taken from PDFs can no longer be selected.") : ""));
     }
     async Task<Esito> Write(Work w, Args a, CancellationToken stop)
     {
-        Say(w, "Scrivo il PDF…"); var text = Text_(a, "testo"); if (text.Length == 0) throw new AiError("Manca il testo"); var pics = a.ContainsKey("foto") && a["foto"] is object[] && ((object[])a["foto"]).Length > 0 ? Files_(a, "foto") : new List<string>(); var imgs = new List<BitmapSource>(); foreach (var p in pics) imgs.Add((await Load(p)).Img);
+        Say(w, Lang.T("Scrivo il PDF…", "Writing the PDF…")); var text = Text_(a, "testo"); if (text.Length == 0) throw new AiError("Manca il testo"); var pics = a.ContainsKey("foto") && a["foto"] is object[] && ((object[])a["foto"]).Length > 0 ? Files_(a, "foto") : new List<string>(); var imgs = new List<BitmapSource>(); foreach (var p in pics) imgs.Add((await Load(p)).Img);
         var made_ = await Task.Run(delegate { var c = new Carta(); c.AddText(text); foreach (var i in imgs) c.AddPhoto(i); return new KeyValuePair<int, byte[]>(c.Count, c.Save()); }); stop.ThrowIfCancellationRequested();
         var to = Save_(null, Text_(a, "nome"), ".pdf", made_.Value); return Shown(w, new List<string> { to }, "Creato " + IdOf(to) + " " + System.IO.Path.GetFileName(to) + ", " + made_.Key + " pagine, in " + System.IO.Path.GetDirectoryName(to) + ".");
     }
     Esito Table(Work w, Args a)
     {
-        Say(w, "Preparo la tabella…"); var head = a.ContainsKey("colonne") ? a["colonne"] as object[] : null; var rows = a.ContainsKey("righe") ? a["righe"] as object[] : null; if (head == null || rows == null || head.Length == 0) throw new AiError("Servono colonne e righe"); if (head.Length > 100) throw new AiError("Troppe colonne");
+        Say(w, Lang.T("Preparo la tabella…", "Building the table…")); var head = a.ContainsKey("colonne") ? a["colonne"] as object[] : null; var rows = a.ContainsKey("righe") ? a["righe"] as object[] : null; if (head == null || rows == null || head.Length == 0) throw new AiError(Lang.T("Servono colonne e righe", "Columns and rows are needed")); if (head.Length > 100) throw new AiError("Troppe colonne");
         var l = new List<object[]>(); foreach (var r in rows) { var x = r as object[]; if (x == null) throw new AiError("Ogni riga deve essere una lista di valori"); l.Add(Array.ConvertAll(x, Amount)); }
         // Meno righe dei file letti: quasi sempre ne ha dimenticato qualcuno. Si rifa' una volta, poi lo si dice
         if (w.Read > 1 && l.Count < w.Read)
         {
-            var short_ = "Attenzione: ho letto " + w.Read + " file ma la tabella ha " + (l.Count == 1 ? "una riga sola" : l.Count + " righe") + ". Controllala."; if (w.Warn == null) { w.Warn = short_; throw new AiError("Hai letto " + w.Read + " file ma hai messo solo " + l.Count + " righe. Richiama crea_tabella con una riga per ogni file letto, foto comprese. Se le righe sono giuste così, richiamala uguale"); }
+            var short_ = Lang.T("Attenzione: ho letto ", "Careful: I read ") + w.Read + Lang.T(" file ma la tabella ha ", " files but the table has ") + (l.Count == 1 ? Lang.T("una riga sola", "only one row") : l.Count + Lang.T(" righe", " rows")) + Lang.T(". Controllala.", ". Check it."); if (w.Warn == null) { w.Warn = short_; throw new AiError("Hai letto " + w.Read + " file ma hai messo solo " + l.Count + " righe. Richiama crea_tabella con una riga per ogni file letto, foto comprese. Se le righe sono giuste così, richiamala uguale"); }
             w.Warn = short_;
         }
         else w.Warn = null;

@@ -13,9 +13,9 @@ partial class NotchWindow
     // In ordine: la conferma nella finestrella, poi la copia di una chiave gia' pronta, poi la creazione
     static readonly string[][] KeySteps =
     {
-        new[] { @"^(key )?(crea|create)( una| a)? (chiave|key)$", "Conferma con Crea chiave" },
-        new[] { @"^(content_copy )?(copia|copy)( la| the)? (chiave( api)?|(api )?key)( content_copy)?$", "Copia la chiave: al resto penso io" },
-        new[] { @"^(key )?(crea|create)( una| an| a)? (chiave api|api key)$", "Clicca su Crea chiave API" }
+        new[] { @"^(key )?(crea|create)( una| a)? (chiave|key)$", Lang.T("Conferma con Crea chiave", "Confirm with Create key") },
+        new[] { @"^(content_copy )?(copia|copy)( la| the)? (chiave( api)?|(api )?key)( content_copy)?$", Lang.T("Copia la chiave: al resto penso io", "Copy the key: I'll do the rest") },
+        new[] { @"^(key )?(crea|create)( una| an| a)? (chiave api|api key)$", Lang.T("Clicca su Crea chiave API", "Click Create API key") }
     };
     static Cosa KeyTarget(List<Cosa> list, out string say)
     {
@@ -26,11 +26,11 @@ partial class NotchWindow
     // L'accesso e i termini li fa la persona: la goccia lo dice, senza indicare dove e senza guardare la pagina dell'account
     static readonly Regex KeyLogin = new Regex(@"Account Google|Google Accounts?\b|accounts\.google\.com", RegexOptions.IgnoreCase), KeyNo = new Regex(@"(available|supported) regions|(regioni|aree geografiche|paesi) (disponibili|supportat)", RegexOptions.IgnoreCase);
     static readonly Regex KeyEnter = new Regex(@"^(accedi|sign in|log ?in)( (con|with|to|a) (google|google ai studio))?$", RegexOptions.IgnoreCase), KeyTerms = new Regex(@"termini|terms|^(accett|i accept|accept$|i agree|agree$)", RegexOptions.IgnoreCase);
-    const string SayLogin = "Accedi con Google: io non guardo", SayTerms = "Leggi i termini e decidi tu", SayNo = "Google non la dà a questo account: conta l'età o il paese";
+    static readonly string SayLogin = Lang.T("Accedi con Google: io non guardo", "Sign in with Google: I'm not looking"), SayTerms = Lang.T("Leggi i termini e decidi tu", "Read the terms, it's up to you"), SayNo = Lang.T("Google non la dà a questo account: conta l'età o il paese", "Google won't give one to this account: age or country matters");
     static Cosa KeyPlace(List<Cosa> list, out string say)
     {
         if (list.Exists(delegate(Cosa c) { return !c.Away && (c.Kind.StartsWith("casella") || c.Kind == "pulsante") && KeyTerms.IsMatch(c.Name); })) { say = SayTerms; return null; }
-        var t = KeyTarget(list, out say); if (t != null) return t; t = list.Find(delegate(Cosa c) { return !c.Away && (c.Kind == "pulsante" || c.Kind == "link") && c.Page && KeyEnter.IsMatch(c.Name.Trim()); }); if (t != null) say = "Clicca su " + t.Name.Trim(); return t;
+        var t = KeyTarget(list, out say); if (t != null) return t; t = list.Find(delegate(Cosa c) { return !c.Away && (c.Kind == "pulsante" || c.Kind == "link") && c.Page && KeyEnter.IsMatch(c.Name.Trim()); }); if (t != null) say = Lang.T("Clicca su ", "Click ") + t.Name.Trim(); return t;
     }
 
     Giro keyTour; Func<string> keyTitle; // keyTitle: nelle prove

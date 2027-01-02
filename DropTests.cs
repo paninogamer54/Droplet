@@ -92,6 +92,30 @@ partial class NotchWindow
                     if (low) BesideKey(a, Key.Escape, false); else UseBeside(false); for (int i = 0; i < 5; i++) { await Task.Delay(40); await snap(t + "7" + i); } await Until(delegate { return gocce.Count == 0; }, 3000); Check(low ? "Esc la manda via" : "sostituito e via", gocce.Count == 0 && beside == null && (low || note == "Sostituito")); await Task.Delay(2600);
                 }
             }
+            if (what.Contains("m"))
+            {
+                // Il bagliore sul testo, in una finestra vera di Edge con un profilo suo e una mail finta
+                bool film = what.Contains("x"); var fl = Path_(testDir, "gira.txt"); var edge = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "--app=\"file:///" + Path_(testDir, what.Contains("n") ? "scura.html" : "mail.html").Replace('\\', '/') + "\" --user-data-dir=\"" + Path_(testDir, "edge") + "\" --window-position=0,0 --window-size=1280,720 --no-first-run --no-default-browser-check --disable-sync --disable-features=msEdgeSidebarV2") { UseShellExecute = false });
+                IntPtr win = IntPtr.Zero; await Until(delegate { win = FindWindowT(null, "Posta di prova"); return win != IntPtr.Zero; }, 12000); await Task.Delay(2600); SetWindowPos(hwnd, new IntPtr(-1), 0, 0, 0, 0, 0x13);
+                try
+                {
+                    SetWindowPos(win, IntPtr.Zero, 0, 0, 1280, 720, 0x14); await Front_(win); await Task.Delay(500); if (win == IntPtr.Zero || Native.GetForegroundWindow() != win) { Check("la finestra di prova e' davanti: altrimenti ci si ferma", false); return; }
+                    mouse = new Point(1100, 640); if (film) { File.WriteAllText(fl, "x"); await Task.Delay(1300); }
+                    for (int turn = 0; turn < 2; turn++)
+                    {
+                        if (Native.GetForegroundWindow() != win) { Check("la finestra e' ancora davanti", false); return; }
+                        if (turn == 1) { Press(0x41); await Task.Delay(700); }
+                        EditKeyPressed(); await Until(delegate { return chatting; }, 4000); await Until(delegate { return !passSpot.IsEmpty; }, 2500); if (!film) { log.AppendLine("selezione " + passSpot + " righe " + Occhi.Lines.Count + " " + Occhi.Error); Check("giro " + turn + ": trovate le righe", passage != null && Occhi.Lines.Count >= 2); } else await Task.Delay(700);
+                        if (!chatting) { Check("letto il testo", false); return; }
+                        if (turn == 0) RunEdit(Jobs[0]); else Translate("Inglese"); var a = beside; var g = glowing; if (!film) { Check("   la luce parte", g != null); for (int i = 0; i < 6; i++) { await Task.Delay(i < 3 ? 110 : 260); await snap("m" + turn + "a" + i); } }
+                        await Until(delegate { return a.Result != null; }, 6000); if (!film) { for (int i = 0; i < 5; i++) { await Task.Delay(50); await snap("m" + turn + "b" + i); } } await Task.Delay(film ? 1900 : 1300); if (!film) { await snap("m" + turn + "c"); Check("   scritta bianca alla fine", a.Text.Foreground == Brushes.White); Check("   aspetta con una luce fioca e ferma", glowing == g && g.Now == TextGlow.Phase.Wait && g.Seen); log.AppendLine("pagina di un colore: " + g.Plain); log.AppendLine("un passo: " + (g.Cost / Math.Max(1, g.Frames)).ToString("0.00") + " ms su " + g.Frames); }
+                        UseBeside(false); if (!film) for (int i = 0; i < 24; i++) { await Task.Delay(20); await snap("m" + turn + "d" + i.ToString("00")); } await Until(delegate { return glowing == null; }, 5000); if (!film) { await snap("m" + turn + "e"); Check("   testo nuovo trovato: righe " + landed + " [" + passSteps + "] " + Occhi.Error, landed >= 2); Check("   poi la luce se ne va", glowing == null); } await Task.Delay(film ? 1700 : 1500);
+                    }
+                    if (film) { File.Delete(fl); await Task.Delay(500); } else { await Until(delegate { return gocce.Count == 0; }, 2000); Check("resta tutto pulito", stage.Visibility != Visibility.Visible && !flowing); }
+                }
+                finally { if (win != IntPtr.Zero) PostMessageT(win, 0x10, IntPtr.Zero, IntPtr.Zero); File.Delete(fl); }
+                return;
+            }
             if (what.Contains("g") || what.Contains("f") || what.Contains("t"))
             {
                 // Un programma vero, in un altro processo
@@ -131,6 +155,8 @@ partial class NotchWindow
     [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern int GetCurrentThreadId();
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, IntPtr p);
     [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "ShowWindow")] static extern bool ShowWindow_(IntPtr h, int how);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, EntryPoint = "FindWindowW")] static extern IntPtr FindWindowT(string c, string n);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "PostMessageW")] static extern bool PostMessageT(IntPtr h, int m, IntPtr w, IntPtr l);
     async Task Front_(IntPtr win)
     {
         for (int i = 0; i < 6 && Native.GetForegroundWindow() != win; i++) { int a = GetWindowThreadProcessId(Native.GetForegroundWindow(), IntPtr.Zero), me = GetCurrentThreadId(); AttachThreadInput(me, a, true); SetForegroundWindow(win); AttachThreadInput(me, a, false); await Task.Delay(200); if (Native.GetForegroundWindow() != win) { ShowWindow_(win, 6); await Task.Delay(150); ShowWindow_(win, 9); await Task.Delay(300); } }

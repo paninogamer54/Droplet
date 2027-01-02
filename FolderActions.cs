@@ -41,7 +41,7 @@ partial class NotchWindow
         catch (AiError)
         {
             var name = Path.GetFileName(what.Replace('/', '\\').TrimEnd('\\')); if (name.Length < 2 || Regex.IsMatch(name, @"^f\d+$") || !Plain(w.Ask ?? "").Contains(Plain(name))) throw;
-            var where = "desktop"; foreach (var k in new[] { "documenti", "download", "immagini", "video", "musica", "desktop" }) if (Mentions(w.Ask, k) && !Plain(name).Contains(k)) where = k; MakeDir(w, name, where); return w.Born;
+            var where = "desktop"; foreach (var k in new[] { "documenti", "documents", "download", "immagini", "pictures", "video", "musica", "music", "desktop" }) if (Mentions(w.Ask, k) && !Plain(name).Contains(k)) where = k; MakeDir(w, name, where); return w.Born;
         }
     }
 
@@ -50,8 +50,8 @@ partial class NotchWindow
     {
         if (w.Born != null && Directory.Exists(w.Born) && Path.GetDirectoryName(w.Born).Equals(dir, StringComparison.OrdinalIgnoreCase)) return w.Born;
         if (w.Made > 0) return dir;
-        var m = Regex.Match(w.Ask ?? "", @"\b(?:in|crea\w*|fai|fammi)\s+(?:una\s+)?(?:nuova\s+)?cartella\s+(?:nuova\s+)?(?:chiamata\s+|di nome\s+|con (?:il )?nome\s+)?[""“']?([\w][\w '’\-]{0,50}?)[""”']?(?=\s+(?:nei|nel|nella|nelle|sul|sulla|in|e|poi|con)\b|\s*[,.;:]|\s*$)", RegexOptions.IgnoreCase);
-        if (!m.Success || Empty_.Contains(Plain(m.Groups[1].Value)) || Regex.IsMatch(m.Groups[1].Value, @"^(sul|sulla|nel|nei|nella|in|che|con|dove)\b", RegexOptions.IgnoreCase) || Plain(Path.GetFileName(dir)) == Plain(m.Groups[1].Value)) return dir;
+        var m = Regex.Match(w.Ask ?? "", @"\b(?:in|crea\w*|fai|fammi)\s+(?:una\s+)?(?:nuova\s+)?cartella\s+(?:nuova\s+)?(?:chiamata\s+|di nome\s+|con (?:il )?nome\s+)?[""“']?([\w][\w '’\-]{0,50}?)[""”']?(?=\s+(?:nei|nel|nella|nelle|sul|sulla|in|e|poi|con)\b|\s*[,.;:]|\s*$)", RegexOptions.IgnoreCase); if (!m.Success) m = Regex.Match(w.Ask ?? "", @"\b(?:in|create|make)\s+(?:an?\s+|the\s+)?(?:new\s+)?folder\s+(?:called\s+|named\s+)?[""“']?([\w][\w '’\-]{0,50}?)[""”']?(?=\s+(?:on|in|and|then|with)\b|\s*[,.;:]|\s*$)", RegexOptions.IgnoreCase);
+        if (!m.Success || Empty_.Contains(Plain(m.Groups[1].Value)) || Regex.IsMatch(m.Groups[1].Value, @"^(sul|sulla|nel|nei|nella|in|che|con|dove|on|that|with|where)\b", RegexOptions.IgnoreCase) || Plain(Path.GetFileName(dir)) == Plain(m.Groups[1].Value)) return dir;
         MakeDir(w, m.Groups[1].Value, IdOf(dir)); return w.Born ?? dir;
     }
 
@@ -62,8 +62,8 @@ partial class NotchWindow
         var moves = l.ConvertAll(delegate(string p) { return new[] { p, "" }; }); var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var m in moves) { var ext = Directory.Exists(m[0]) ? "" : Path.GetExtension(m[0]); var name = ext.Length > 0 ? Path.GetFileNameWithoutExtension(m[0]) : Path.GetFileName(m[0]); var to = Free(dir, name, ext); for (int i = 2; !taken.Add(to); i++) to = Free(dir, name + " (" + i + ")", ext); m[1] = to; }
         // Pochi file e l'hai chiesto tu: si fa, e c'e' Annulla. Tanti insieme: prima si vede l'elenco
-        if (!copy && moves.Count > 5 && !await Agree(w, moves, "Sposta", "Li sposto in " + Path.GetFileName(dir) + "?", stop)) return new Esito { Text = "L'utente ha detto di no: non è cambiato nulla. Non riproporlo." };
-        Say(w, copy ? "Copio…" : "Sposto…"); var done = new List<string[]>(); int lost = 0;
+        if (!copy && moves.Count > 5 && !await Agree(w, moves, Lang.T("Sposta", "Move"), Lang.T("Li sposto in ", "Move them to ") + Path.GetFileName(dir) + "?", stop)) return new Esito { Text = "L'utente ha detto di no: non è cambiato nulla. Non riproporlo." };
+        Say(w, copy ? Lang.T("Copio…", "Copying…") : Lang.T("Sposto…", "Moving…")); var done = new List<string[]>(); int lost = 0;
         foreach (var m in moves)
         {
             stop.ThrowIfCancellationRequested();

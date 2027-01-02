@@ -20,8 +20,8 @@ partial class NotchWindow
     UIElement JpgBadge(string path)
     {
         bool busy = converting.Contains(path); string error; jpgError.TryGetValue(path, out error);
-        var word = new TextBlock { Text = busy ? "…" : error != null ? "Errore" : "JPG", FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(error != null ? Coral : Lagoon), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var b = new Border { Child = word, Height = 20, MinWidth = 34, Padding = new Thickness(7, 0, 7, 1), CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(error != null ? CoralDeep : LagoonDeep), BorderBrush = new SolidColorBrush(Color.FromRgb(0x16, 0x16, 0x18)), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 3, 0), Cursor = Cursors.Hand, ToolTip = error ?? "Converti in JPG. L'originale resta dov'è" };
+        var word = new TextBlock { Text = busy ? "…" : error != null ? Lang.T("Errore", "Error") : "JPG", FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(error != null ? Coral : Lagoon), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var b = new Border { Child = word, Height = 20, MinWidth = 34, Padding = new Thickness(7, 0, 7, 1), CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(error != null ? CoralDeep : LagoonDeep), BorderBrush = new SolidColorBrush(Color.FromRgb(0x16, 0x16, 0x18)), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 3, 0), Cursor = Cursors.Hand, ToolTip = error ?? Lang.T("Converti in JPG. L'originale resta dov'è", "Convert to JPG. The original stays where it is") };
         if (error == null && !busy)
         {
             b.MouseEnter += delegate { b.Background = new SolidColorBrush(Lagoon); word.Foreground = new SolidColorBrush(LagoonDeep); };
@@ -40,7 +40,7 @@ partial class NotchWindow
         {
             string to = null, why = null; var from = p;
             try { to = await Task.Run(delegate { return Jpg(from); }); }
-            catch (Exception e) { why = e.HResult == unchecked((int)0x88982F50) || e.HResult == unchecked((int)0xC00D5212) ? "Windows non la riconosce: o è rovinata, o manca l'estensione HEVC del Microsoft Store" : e is UnauthorizedAccessException ? "Non posso scrivere in quella cartella" : "Non riesco a leggere questa immagine"; }
+            catch (Exception e) { why = e.HResult == unchecked((int)0x88982F50) || e.HResult == unchecked((int)0xC00D5212) ? Lang.T("Windows non la riconosce: o è rovinata, o manca l'estensione HEVC del Microsoft Store", "Windows can't read it: it's damaged, or the HEVC extension from the Microsoft Store is missing") : e is UnauthorizedAccessException ? Lang.T("Non posso scrivere in quella cartella", "Can't write to that folder") : Lang.T("Non riesco a leggere questa immagine", "Can't read this image"); }
             converting.Remove(p); int i = files.IndexOf(p);
             if (why != null) jpgError[p] = why;
             else if (i >= 0) // il JPG prende il posto dell'originale nel ripiano

@@ -9,7 +9,7 @@ using System.Web.Script.Serialization;
 
 class Agent
 {
-    public string File, Kind, Doing = "Sta pensando"; public bool Working, Waiting, Terminal, Tool; public DateTime Since, Seen;
+    public string File, Kind, Doing = Lang.T("Sta pensando", "Thinking"); public bool Working, Waiting, Terminal, Tool; public DateTime Since, Seen;
     public long At = -1; public byte[] Rest = new byte[0];
     public string Name { get { return Kind == "claude" ? "Claude" : "Codex"; } }
     // Se il diario tace a lungo il lavoro e' stato interrotto; un comando in corso puo' durare di piu'
@@ -121,7 +121,7 @@ sealed class Agents : IDisposable
         return s != null && DateTime.TryParse(s, null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out t) ? t : DateTime.UtcNow;
     }
     // Un messaggio che arriva a lavoro gia' iniziato non fa ripartire il tempo
-    static void Begin(Agent a, object o) { bool already = a.Alive; a.Working = true; if (!already) a.Since = When(o); a.Waiting = a.Tool = false; a.Doing = "Sta pensando"; }
+    static void Begin(Agent a, object o) { bool already = a.Alive; a.Working = true; if (!already) a.Since = When(o); a.Waiting = a.Tool = false; a.Doing = Lang.T("Sta pensando", "Thinking"); }
     static void End(Agent a) { a.Working = a.Waiting = a.Tool = false; }
 
     static void Claude(Agent a, object o)
@@ -148,7 +148,7 @@ sealed class Agents : IDisposable
             if (!a.Working) { a.Working = true; a.Since = When(o); }
             var n = Ai.Str(Ai.At(p, "name")) ?? ""; a.Tool = true;
             a.Waiting = n == "AskUserQuestion" || n == "ExitPlanMode";
-            var d = a.Waiting ? "Ti sta aspettando" : Describe(n, Ai.At(p, "input")); if (d != null) a.Doing = d;
+            var d = a.Waiting ? Lang.T("Ti sta aspettando", "Waiting for you") : Describe(n, Ai.At(p, "input")); if (d != null) a.Doing = d;
         }
         var stop = Ai.Str(Ai.At(o, "message", "stop_reason"));
         if (stop == "end_turn" || stop == "stop_sequence" || stop == "refusal") End(a);
@@ -160,15 +160,15 @@ sealed class Agents : IDisposable
         if (f != null) f = f.Substring(f.LastIndexOfAny(new[] { '\\', '/' }) + 1);
         switch (n)
         {
-            case "Edit": case "MultiEdit": case "NotebookEdit": return "Modifica " + f;
-            case "Write": return "Scrive " + f;
-            case "Read": return "Legge " + f;
-            case "Bash": case "PowerShell": return Ai.Str(Ai.At(input, "description")) ?? "Esegue un comando";
-            case "Grep": case "Glob": return "Cerca nei file";
-            case "WebSearch": case "WebFetch": return "Cerca sul web";
-            case "Task": case "Agent": return Ai.Str(Ai.At(input, "description")) ?? "Ha affidato un compito";
+            case "Edit": case "MultiEdit": case "NotebookEdit": return Lang.T("Modifica ", "Editing ") + f;
+            case "Write": return Lang.T("Scrive ", "Writing ") + f;
+            case "Read": return Lang.T("Legge ", "Reading ") + f;
+            case "Bash": case "PowerShell": return Ai.Str(Ai.At(input, "description")) ?? Lang.T("Esegue un comando", "Running a command");
+            case "Grep": case "Glob": return Lang.T("Cerca nei file", "Searching files");
+            case "WebSearch": case "WebFetch": return Lang.T("Cerca sul web", "Searching the web");
+            case "Task": case "Agent": return Ai.Str(Ai.At(input, "description")) ?? Lang.T("Ha affidato un compito", "Handed off a task");
         }
-        if (n.IndexOf("Browser", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("chrome", StringComparison.OrdinalIgnoreCase) >= 0) return "Usa il browser";
+        if (n.IndexOf("Browser", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("chrome", StringComparison.OrdinalIgnoreCase) >= 0) return Lang.T("Usa il browser", "Using the browser");
         return null; // strumenti di servizio: resta scritto cio' che stava facendo
     }
 
@@ -177,10 +177,10 @@ sealed class Agents : IDisposable
         var p = Ai.At(o, "payload"); var t = Ai.Str(Ai.At(p, "type")); a.Terminal = false;
         if (t == "task_started") Begin(a, o);
         else if (t == "task_complete" || t == "turn_aborted") End(a);
-        else if (t == "custom_tool_call" || t == "function_call" || t == "local_shell_call") { a.Tool = true; a.Doing = "Esegue un comando"; }
-        else if (t == "web_search_call") a.Doing = "Cerca sul web";
+        else if (t == "custom_tool_call" || t == "function_call" || t == "local_shell_call") { a.Tool = true; a.Doing = Lang.T("Esegue un comando", "Running a command"); }
+        else if (t == "web_search_call") a.Doing = Lang.T("Cerca sul web", "Searching the web");
         else if (t != null && t.EndsWith("_output")) a.Tool = false;
-        else if (t == "item_completed" && Ai.Str(Ai.At(p, "item", "type")) == "FileChange") a.Doing = "Modifica i file";
+        else if (t == "item_completed" && Ai.Str(Ai.At(p, "item", "type")) == "FileChange") a.Doing = Lang.T("Modifica i file", "Editing files");
     }
 
     public void Dispose() { foreach (var w in watchers) w.Dispose(); timer.Dispose(); }

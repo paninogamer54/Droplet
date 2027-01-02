@@ -33,7 +33,7 @@ class Dropper
         var glass = Disc(Lens, zoom); RenderOptions.SetBitmapScalingMode(glass, BitmapScalingMode.NearestNeighbor); RenderOptions.SetBitmapScalingMode(zoom, BitmapScalingMode.NearestNeighbor);
         double c = (Lens - Cell) / 2; Box(c - 1, Cell + 2, Brushes.Black, 1); Box(c, Cell, Brushes.White, 1.5);
         tag = new Border { Child = code, Background = new SolidColorBrush(Color.FromArgb(0xE0, 0, 0, 0)), CornerRadius = new CornerRadius(13), Padding = new Thickness(12, 4, 12, 5) }; lens.Children.Add(tag);
-        window = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, Left = 0, Top = 0, Width = sw, Height = sh, Content = stage, Cursor = Cursors.None, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), Title = "Droplet: scegli un colore" };
+        window = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, Left = 0, Top = 0, Width = sw, Height = sh, Content = stage, Cursor = Cursors.None, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), Title = Lang.T("Droplet: scegli un colore", "Droplet: pick a color") };
         window.KeyDown += delegate(object s, KeyEventArgs e)
         {
             int x = e.Key == Key.Left ? -1 : e.Key == Key.Right ? 1 : 0, y = e.Key == Key.Up ? -1 : e.Key == Key.Down ? 1 : 0;

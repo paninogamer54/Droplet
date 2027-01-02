@@ -29,15 +29,15 @@ class Transfer
     }
     public string Detail()
     {
-        return Total > 0 ? Size(Done) + " di " + Size(Total) : Size(Done);
+        return Total > 0 ? Size(Done) + Lang.T(" di ", " of ") + Size(Total) : Size(Done);
     }
     public string Left()
     {
-        if (Total > 0 && Done >= Total) return "Conferma nel browser"; // Chrome lo chiede per i programmi
-        if (Paused) return "In pausa";
+        if (Total > 0 && Done >= Total) return Lang.T("Conferma nel browser", "Confirm in the browser"); // Chrome lo chiede per i programmi
+        if (Paused) return Lang.T("In pausa", "Paused");
         if (Total <= 0 || Rate < 1) return Rate < 1 ? "" : Size((long)Rate) + "/s";
         double s = (Total - Done) / Rate;
-        return s < 60 ? "Quasi fatto" : s < 3600 ? Math.Ceiling(s / 60) + " min" : (s / 3600).ToString("0.0") + " ore";
+        return s < 60 ? Lang.T("Quasi fatto", "Almost done") : s < 3600 ? Math.Ceiling(s / 60) + " min" : (s / 3600).ToString("0.0") + Lang.T(" ore", " hours");
     }
 }
 

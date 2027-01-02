@@ -87,12 +87,12 @@ class Tempo
     {
         try { var r = await http.GetAsync(url, stop).ConfigureAwait(false); var t = await r.Content.ReadAsStringAsync().ConfigureAwait(false); if (r.IsSuccessStatusCode) return new JavaScriptSerializer().DeserializeObject(t); }
         catch (OperationCanceledException) { if (stop.IsCancellationRequested) throw; } catch (HttpRequestException) { }
-        throw new AiError("Il servizio meteo non risponde: controlla la connessione");
+        throw new AiError(Lang.T("Il servizio meteo non risponde: controlla la connessione", "The weather service isn't responding: check your connection"));
     }
     public static async Task<Tempo> Of(string city, CancellationToken stop)
     {
         var key = city.Trim().ToLowerInvariant(); lock (kept) { Tempo k; if (kept.TryGetValue(key, out k) && (DateTime.UtcNow - k.got).TotalMinutes < 15) return k; }
-        var g = Ai.At(await Get("https://geocoding-api.open-meteo.com/v1/search?count=1&language=it&name=" + Uri.EscapeDataString(city.Trim()), stop).ConfigureAwait(false), "results", 0); if (g == null) throw new AiError("Non conosco nessuna città che si chiama \"" + city + "\"");
+        var g = Ai.At(await Get("https://geocoding-api.open-meteo.com/v1/search?count=1&language=" + (Lang.En ? "en" : "it") + "&name=" + Uri.EscapeDataString(city.Trim()), stop).ConfigureAwait(false), "results", 0); if (g == null) throw new AiError("Non conosco nessuna città che si chiama \"" + city + "\"");
         var o = await Get(string.Format(Inv, "https://api.open-meteo.com/v1/forecast?latitude={0}&longitude={1}&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7", N(g, "latitude"), N(g, "longitude")), stop).ConfigureAwait(false);
         var t = Read(o, Ai.Str(Ai.At(g, "name"))); lock (kept) kept[key] = t; return t;
     }
@@ -109,30 +109,31 @@ class Tempo
     {
         switch (c)
         {
-            case 0: return "Sereno"; case 1: return "Quasi sereno"; case 2: return "Poco nuvoloso"; case 3: return "Nuvoloso"; case 45: case 48: return "Nebbia"; case 51: case 53: case 55: return "Pioviggine"; case 56: case 57: case 66: case 67: return "Pioggia gelata"; case 61: return "Pioggia leggera"; case 63: return "Pioggia"; case 65: return "Pioggia forte";
-            case 71: return "Neve leggera"; case 73: return "Neve"; case 75: return "Neve forte"; case 77: return "Nevischio"; case 80: return "Rovesci leggeri"; case 81: return "Rovesci"; case 82: return "Rovesci forti"; case 85: case 86: return "Rovesci di neve"; case 95: return "Temporale"; case 96: case 99: return "Temporale con grandine";
+            case 0: return Lang.T("Sereno", "Clear"); case 1: return Lang.T("Quasi sereno", "Mostly clear"); case 2: return Lang.T("Poco nuvoloso", "Partly cloudy"); case 3: return Lang.T("Nuvoloso", "Cloudy"); case 45: case 48: return Lang.T("Nebbia", "Fog"); case 51: case 53: case 55: return Lang.T("Pioviggine", "Drizzle"); case 56: case 57: case 66: case 67: return Lang.T("Pioggia gelata", "Freezing rain"); case 61: return Lang.T("Pioggia leggera", "Light rain"); case 63: return Lang.T("Pioggia", "Rain"); case 65: return Lang.T("Pioggia forte", "Heavy rain");
+            case 71: return Lang.T("Neve leggera", "Light snow"); case 73: return Lang.T("Neve", "Snow"); case 75: return Lang.T("Neve forte", "Heavy snow"); case 77: return Lang.T("Nevischio", "Snow grains"); case 80: return Lang.T("Rovesci leggeri", "Light showers"); case 81: return Lang.T("Rovesci", "Showers"); case 82: return Lang.T("Rovesci forti", "Heavy showers"); case 85: case 86: return Lang.T("Rovesci di neve", "Snow showers"); case 95: return Lang.T("Temporale", "Thunderstorm"); case 96: case 99: return Lang.T("Temporale con grandine", "Thunderstorm with hail");
         }
-        return "Variabile";
+        return Lang.T("Variabile", "Variable");
     }
 }
 
 partial class NotchWindow
 {
-    static readonly CultureInfo Ita = new CultureInfo("it-IT");
+    static readonly CultureInfo Ita = Lang.Culture, Italy = new CultureInfo("it-IT"), World = new CultureInfo("en-US");
+    static bool DayIn(string q, DateTime d) { return Regex.IsMatch(q, @"\b(" + Plain(d.ToString("dddd", Italy)) + "|" + Plain(d.ToString("dddd", World)) + @")\b"); } // un giorno della settimana, scritto in una delle due lingue
     static string Deg_(double d) { return Math.Round(d) + 0.0 + "°"; }
 
     // Che giorno interessa: lo dice la domanda, non il modello. -1 = adesso, -2 = la settimana
     static int WhichDay(string ask, string said, DateTime today)
     {
-        var q = Plain((ask ?? "") + " "); if (Regex.IsMatch(q, @"\bdopodomani\b")) return 2; if (Regex.IsMatch(q, @"\bdomani\b")) return 1; if (Regex.IsMatch(q, @"\b(settimana|prossimi giorni|weekend|fine settimana)\b")) return -2;
-        for (int i = 0; i < 7; i++) if (Regex.IsMatch(q, @"\b" + Plain(today.AddDays(i).ToString("dddd", Ita)) + @"\b")) return i == 0 ? -1 : i;
+        var q = Plain((ask ?? "") + " "); if (Regex.IsMatch(q, @"\bdopodomani\b|\bday after tomorrow\b")) return 2; if (Regex.IsMatch(q, @"\bdomani\b|\btomorrow\b")) return 1; if (Regex.IsMatch(q, @"\b(settimana|prossimi giorni|weekend|fine settimana|week|next (few )?days)\b")) return -2;
+        for (int i = 0; i < 7; i++) if (DayIn(q, today.AddDays(i))) return i == 0 ? -1 : i;
         said = Plain(said ?? ""); return said == "domani" ? 1 : said == "dopodomani" ? 2 : said == "settimana" ? -2 : -1;
     }
 
     async Task<Esito> Weather(Work w, string city, string when, CancellationToken stop)
     {
-        city = city.Trim(); if (city.Length < 2 || Regex.IsMatch(Plain(city), @"^(qui|qua|casa|la mia citta|attuale|posizione.*|sconosciuta)$")) city = prefs["meteo.citta"] ?? ""; if (city.Length == 0) throw new AiError("L'utente non ha detto la città: chiedigli di quale città vuole il meteo, in una frase");
-        Say(w, "Guardo il cielo…"); var t = await Tempo.Of(city, stop); int day = WhichDay(w.Ask, when, t.Now.Date); Dispatcher.Invoke(new Action(delegate { prefs["meteo.citta"] = t.City; })); w.Card = delegate { return WeatherCard(t, day); };
+        city = city.Trim(); if (city.Length < 2 || Regex.IsMatch(Plain(city), @"^(qui|qua|casa|la mia citta|attuale|posizione.*|sconosciuta|here|home|my city|current.*|unknown)$")) city = prefs["meteo.citta"] ?? ""; if (city.Length == 0) throw new AiError("L'utente non ha detto la città: chiedigli di quale città vuole il meteo, in una frase");
+        Say(w, Lang.T("Guardo il cielo…", "Checking the sky…")); var t = await Tempo.Of(city, stop); int day = WhichDay(w.Ask, when, t.Now.Date); Dispatcher.Invoke(new Action(delegate { prefs["meteo.citta"] = t.City; })); w.Card = delegate { return WeatherCard(t, day); };
         string s; if (day == -2) { s = ""; for (int i = 0; i < t.Days.Count; i++) s += t.Days[i].T.ToString("dddd d", Ita) + ": " + t.Days[i].Say + ", " + Deg_(t.Low[i]) + "/" + Deg_(t.Days[i].Deg) + ", pioggia " + t.Days[i].Wet + "%\n"; }
         else
         {
@@ -148,18 +149,18 @@ partial class NotchWindow
         var all = new StackPanel(); var top = new DockPanel { LastChildFill = true, Margin = new Thickness(14, 10, 16, 0), Height = 74 }; var icon = new IconaCielo(m.K, 70, true) { Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(icon, Dock.Left); top.Children.Add(icon);
         var big = new TextBlock { Text = Deg_(m.Deg), FontFamily = disp, FontSize = 40, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 4) }; DockPanel.SetDock(big, Dock.Right); top.Children.Add(big);
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; words.Children.Add(new TextBlock { Text = m.Say, FontFamily = disp, FontSize = 19, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        words.Children.Add(new TextBlock { Text = t.City + " · " + (now || week ? "adesso" : day == 1 ? "domani" : t.Days[day].T.ToString("dddd", Ita)), FontSize = 12.5, Foreground = dim, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
-        var wet = t.Days[di].Wet; words.Children.Add(new TextBlock { Text = "min " + Deg_(t.Low[di]) + "   max " + Deg_(t.Days[di].Deg) + (wet >= 20 ? "   pioggia " + wet + "%" : ""), FontSize = 12.5, Foreground = wet >= 50 ? new SolidColorBrush(Lagoon) : dim, Margin = new Thickness(0, 1, 0, 0) }); top.Children.Add(words); all.Children.Add(top);
+        words.Children.Add(new TextBlock { Text = t.City + " · " + (now || week ? Lang.T("adesso", "now") : day == 1 ? Lang.T("domani", "tomorrow") : t.Days[day].T.ToString("dddd", Ita)), FontSize = 12.5, Foreground = dim, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+        var wet = t.Days[di].Wet; words.Children.Add(new TextBlock { Text = Lang.T("min ", "low ") + Deg_(t.Low[di]) + Lang.T("   max ", "   high ") + Deg_(t.Days[di].Deg) + (wet >= 20 ? Lang.T("   pioggia ", "   rain ") + wet + "%" : ""), FontSize = 12.5, Foreground = wet >= 50 ? new SolidColorBrush(Lagoon) : dim, Margin = new Thickness(0, 1, 0, 0) }); top.Children.Add(words); all.Children.Add(top);
 
         // Sotto: le ore di quel giorno, o i giorni se hai chiesto la settimana
         var strip = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(6, 6, 6, 11) }; var show = new List<KeyValuePair<string, Tempo.Ora>>(); var lows = new List<double>();
-        if (week) for (int i = 0; i < t.Days.Count; i++) { show.Add(new KeyValuePair<string, Tempo.Ora>(i == 0 ? "oggi" : t.Days[i].T.ToString("ddd", Ita), t.Days[i])); lows.Add(t.Low[i]); }
+        if (week) for (int i = 0; i < t.Days.Count; i++) { show.Add(new KeyValuePair<string, Tempo.Ora>(i == 0 ? Lang.T("oggi", "today") : t.Days[i].T.ToString("ddd", Ita), t.Days[i])); lows.Add(t.Low[i]); }
         else { var start = now ? t.Now : t.Days[day].T.AddHours(6.5); int step = now ? 2 : 3; foreach (var h in t.Hours) if (show.Count < 6 && h.T > start && (h.T.Hour - start.AddMinutes(59).Hour + 48) % step == 0) show.Add(new KeyValuePair<string, Tempo.Ora>(h.T.Hour.ToString("00"), h)); }
         for (int i = 0; i < show.Count; i++)
         {
             var h = show[i].Value; var c = new StackPanel(); c.Children.Add(new TextBlock { Text = show[i].Key, FontSize = 11.5, Foreground = dim, HorizontalAlignment = HorizontalAlignment.Center }); c.Children.Add(new IconaCielo(h.K, 26, false) { Margin = new Thickness(0, 3, 0, 2), HorizontalAlignment = HorizontalAlignment.Center });
-            var d = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center }; d.Inlines.Add(Deg_(h.Deg)); if (week) d.Inlines.Add(new System.Windows.Documents.Run(" " + Deg_(lows[i])) { Foreground = dim, FontWeight = FontWeights.Normal }); c.Children.Add(d); c.ToolTip = h.Say + (h.Wet > 0 ? ", pioggia " + h.Wet + "%" : ""); strip.Children.Add(c);
+            var d = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center }; d.Inlines.Add(Deg_(h.Deg)); if (week) d.Inlines.Add(new System.Windows.Documents.Run(" " + Deg_(lows[i])) { Foreground = dim, FontWeight = FontWeights.Normal }); c.Children.Add(d); c.ToolTip = h.Say + (h.Wet > 0 ? Lang.T(", pioggia ", ", rain ") + h.Wet + "%" : ""); strip.Children.Add(c);
         }
-        all.Children.Add(strip); return new Border { Child = all, CornerRadius = new CornerRadius(16), Background = (Brush)host.FindResource("Card"), Margin = new Thickness(0, 2, 0, 8), ToolTip = "Dati: Open-Meteo" };
+        all.Children.Add(strip); return new Border { Child = all, CornerRadius = new CornerRadius(16), Background = (Brush)host.FindResource("Card"), Margin = new Thickness(0, 2, 0, 8), ToolTip = Lang.T("Dati: Open-Meteo", "Data: Open-Meteo") };
     }
 }

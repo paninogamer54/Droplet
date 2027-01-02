@@ -75,6 +75,7 @@ sealed class Lente
 
     public void Start(Int32Rect a)
     {
+        moved = false; // uno spostamento chiesto da chi la usava prima non vale piu'
         if (Failed) own.BeginInvoke(new Action(Remake));
         own.BeginInvoke(new Action(delegate
         {
@@ -155,8 +156,10 @@ sealed class VetroEffect : ShaderEffect
 {
     public static readonly DependencyProperty VivoProperty = RegisterPixelShaderSamplerProperty("Vivo", typeof(VetroEffect), 0, SamplingMode.Bilinear), NebbiaProperty = RegisterPixelShaderSamplerProperty("Nebbia", typeof(VetroEffect), 1, SamplingMode.Bilinear);
     static DependencyProperty C(string n, int i) { return DependencyProperty.Register(n, typeof(Point4D), typeof(VetroEffect), new UIPropertyMetadata(new Point4D(), PixelShaderConstantCallback(i))); }
-    public static readonly DependencyProperty[] Numbers = { C("Area", 0), C("Forma", 1), C("GocciaA", 2), C("GocciaB", 3), C("Luce", 4), C("GocciaC", 5), C("Tocco", 6), C("Colore", 7), C("Tinta", 8), C("Sotto", 9), C("Lastra", 10), C("Posto", 11), C("Raggi", 12) };
+    public static readonly DependencyProperty[] Numbers = { C("Area", 0), C("Forma", 1), C("GocciaA", 2), C("GocciaB", 3), C("Luce", 4), C("GocciaC", 5), C("Tocco", 6), C("Colore", 7), C("Tinta", 8), C("Sotto", 9), C("Lastra", 10), C("Posto", 11), C("Raggi", 12), C("Volo", 13) };
     public VetroEffect(PixelShader s) { PixelShader = s; UpdateShaderValue(VivoProperty); UpdateShaderValue(NebbiaProperty); foreach (var n in Numbers) UpdateShaderValue(n); }
+    // Il programma e' condiviso e si ricorderebbe per sempre di chi lo usa: finito, lo si lascia
+    public void Let() { PixelShader = null; ClearValue(VivoProperty); ClearValue(NebbiaProperty); }
     public Brush Vivo { set { SetValue(VivoProperty, value); } }
     public Brush Nebbia { set { SetValue(NebbiaProperty, value); } }
     public void Set(int i, double a, double b, double c, double d) { SetValue(Numbers[i], new Point4D(a, b, c, d)); }
@@ -253,7 +256,7 @@ partial class NotchWindow
             glassH = (int)host.Height; double k = PxPerDip; var at = host.PointToScreen(new Point((HostW - GlassW) / 2, 0));
             lente.Start(new Int32Rect((int)Math.Round(at.X), (int)Math.Round(at.Y), (int)Math.Round(GlassW * k), (int)Math.Round(glassH * k)));
         }
-        double to = glassReady && want ? 1 : 0; // arriva sfumando, mai di colpo
+        double to = glassReady && want && !(Parting && (Floats || glassIn == 0)) ? 1 : 0; // arriva sfumando, mai di colpo
         if (glassReady || glassIn > 0) glassIn = to > glassIn ? Math.Min(to, glassIn + dt / .16) : Math.Max(to, glassIn - dt / .2);
 
         drip.Target = now != null && (dripping == null || dripping == now) ? 1 : 0;
@@ -289,7 +292,7 @@ partial class NotchWindow
         if (dripping != null)
         {
             double all = -8, left = 0; foreach (Button b in dripping.Children) if (b.Visibility == Visibility.Visible) { all += b.Width + 8; tallB = b.Height; }
-            cy = H - 26 + (36 + tallB / 2) * e; hh = 20 + (tallB / 2 - 20) * Math.Max(0, Math.Min(1, wide.X));
+            cy = H + Sky - 26 + (36 + tallB / 2) * e; hh = 20 + (tallB / 2 - 20) * Math.Max(0, Math.Min(1, wide.X));
             foreach (Button b in dripping.Children)
             {
                 if (b.Visibility != Visibility.Visible) continue;
@@ -303,12 +306,16 @@ partial class NotchWindow
         if (!on) return;
         double tall = clear.PixelHeight / PxPerDip; if (glass.Height != tall) glass.Height = tall; // segue lo sfondo che ha davvero, anche mentre la finestra cambia misura
         double much = glassIn * Ease_(60, 140, H) * (.82 + .18 * Ease_(150, 260, H)), from = H * (.42 - .14 * Ease_(150, 300, H)), pull = Math.Max(.5, 40 * Ease_(0, .25, e) * (1 - Ease_(.62, .98, e)));
-        glassy.Set(0, GlassW, tall, 1 / PxPerDip, Math.Min(1, Math.Max(0, (H - 60) / 80)));
-        glassy.Set(1, (W - 2 * t) / 2, H, Math.Max(1, r * 1.12), Math.Max(.5, t));
+        glassy.Set(0, GlassW, tall, 1 / PxPerDip, Math.Max(Math.Min(1, Math.Max(0, (H - 60) / 80)), .4 * Math.Min(1, Sky / Afloat)));
+        bool air = Sky > 0; from += Sky;
+        // Passando a una sezione si riattacca col vetro acceso: il lato alto scivola oltre il bordo, e angoli e raccordi cambiano un poco alla volta
+        double still = open && !Floats ? Math.Min(1, Sky / Afloat) : 1, back = 1 - still, flat = Math.Max(1, r * 1.12), ear = air ? t * Ease_(0, 3.2, 3.2 - still * Afloat) * (still < 1 ? 1 : 0) : t;
+        glassy.Set(13, air ? 1 : 0, Sky - 48 * back * back, 0, 0);
+        glassy.Set(1, (W - 2 * t) / 2, H + Sky, air ? IslandRound(H) * still + flat * back : flat, Math.Max(.5, ear));
         for (int i = 0; i < 3; i++) { bool d = i < n && e > .01; glassy.Set(i == 2 ? 5 : 2 + i, d ? box[i, 0] : 0, d ? cy : -500, d ? box[i, 1] : 20, d ? box[i, 2] : 20); }
         glassy.Set(7, 0, 0, 0, Math.Max(-1, dent.X)); glassy.Set(8, tint[0], tint[1], tint[2], out_);
         glassy.Set(6, lamp.X - HostW / 2, lamp.Y, Math.Max(0, glow.X), Math.Max(10, spread.X));
-        glassy.Set(9, lx, lw, cy, hh); glassy.Set(10, 1, 1, 0, 0); glassy.Set(11, 0, 0, 0, 0); glassy.Set(12, n > 0 ? box[0, 2] : 20, n > 1 ? box[1, 2] : 20, n > 2 ? box[2, 2] : 20, 0);
+        glassy.Set(9, lx, lw, cy, hh); glassy.Set(10, 1, 1, 0, 0); glassy.Set(11, 0, 0, air && ear < .6 ? -1000 : 0, 0); glassy.Set(12, n > 0 ? box[0, 2] : 20, n > 1 ? box[1, 2] : 20, n > 2 ? box[2, 2] : 20, 0);
         glassy.Set(4, much, from, pull, glassIn);
     }
 }

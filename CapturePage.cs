@@ -46,7 +46,7 @@ partial class NotchWindow
         F<Path>("MiniDim").Data = new CombinedGeometry(GeometryCombineMode.Exclude, full, miniRegion);
         F<Path>("MiniEdge").Data = miniRegion;
         F<Border>("ModeThumb").RenderTransform = modeThumb;
-        var names = new[] { "Schermo", "Finestra che stai usando", "Area" };
+        var names = new[] { Lang.T("Schermo", "Screen"), Lang.T("Finestra che stai usando", "Window you're using"), "Area" };
         for (int i = 0; i < 3; i++)
         {
             int m = i;
@@ -192,7 +192,7 @@ partial class NotchWindow
             var img = await Take(r.Value);
             StepAside(2.4);
             bool hint = mode == 2 && Tips < 3; if (hint) Tips++;
-            Drink(img, r.Value, hint ? "Tiralo giù per tenerlo" : null); Fresh(img);
+            Drink(img, r.Value, hint ? Lang.T("Tiralo giù per tenerlo", "Pull it down to keep it") : null); Fresh(img);
             if (testDir == null) CopyImage(img);
             if (!prefs.On("foto.salva")) return;
             var path = NewFile("Screenshot", ".png");
@@ -225,7 +225,7 @@ partial class NotchWindow
 
     void Fail(string why)
     {
-        captureError = why.Length > 34 ? "Cattura non riuscita" : why;
+        captureError = why.Length > 34 ? Lang.T("Cattura non riuscita", "Capture failed") : why;
         shotUntil = DateTime.Now.AddSeconds(3);
         ShowShot(null);
     }
@@ -353,7 +353,7 @@ partial class NotchWindow
         if (Recording)
         {
             F<TextBlock>("RecTime").Text = Fmt(recorder.Elapsed);
-            F<TextBlock>("RecPauseText").Text = recorder.Paused ? "Riprendi" : "Pausa";
+            F<TextBlock>("RecPauseText").Text = recorder.Paused ? Lang.T("Riprendi", "Resume") : Lang.T("Pausa", "Pause");
             F<Path>("RecPauseIcon").Data = (Geometry)host.FindResource(recorder.Paused ? "PlayShape" : "PauseShape");
         }
         AimMini(false);
@@ -484,10 +484,10 @@ class Picker
         if (again != null) { ghost.Width = again.Value.Width / k + 3; ghost.Height = again.Value.Height / k + 3; Canvas.SetLeft(ghost, again.Value.X / k - 1.5); Canvas.SetTop(ghost, again.Value.Y / k - 1.5); c.Children.Add(ghost); }
         c.Children.Add(edge);
         tag = Pill(size); tag.Visibility = Visibility.Collapsed; c.Children.Add(tag);
-        hint = Pill(new TextBlock { Text = "Trascina per scegliere l'area     " + (again != null ? "Invio: la stessa di prima     " : "") + "Esc per annullare", Foreground = Brushes.White, FontSize = 13 });
+        hint = Pill(new TextBlock { Text = Lang.T("Trascina per scegliere l'area     ", "Drag to choose the area     ") + (again != null ? Lang.T("Invio: la stessa di prima     ", "Enter: same as last time     ") : "") + Lang.T("Esc per annullare", "Esc to cancel"), Foreground = Brushes.White, FontSize = 13 });
         hint.Measure(new Size(900, 100)); Canvas.SetLeft(hint, (sw - hint.DesiredSize.Width) / 2); Canvas.SetTop(hint, sh * .82);
         c.Children.Add(hint);
-        window = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, Left = 0, Top = 0, Width = sw, Height = sh, Content = c, Cursor = Cursors.Cross, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), Title = "Droplet: scegli un'area" };
+        window = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, Left = 0, Top = 0, Width = sw, Height = sh, Content = c, Cursor = Cursors.Cross, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), Title = Lang.T("Droplet: scegli un'area", "Droplet: choose an area") };
         window.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Escape) End(null); else if (e.Key == Key.Enter && !dragging) Same(); };
         window.MouseRightButtonUp += delegate { End(null); };
         window.Deactivated += delegate { End(null); };

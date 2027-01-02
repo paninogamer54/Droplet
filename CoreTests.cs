@@ -271,7 +271,7 @@ partial class NotchWindow
 
         Check("dalla ricerca si va alle sezioni", OwnHits("timer")[0].Path == "droplet:Timer" && OwnHits("screenshot")[0].Path == "droplet:Capture");
         Check("e alle impostazioni", OwnHits("voce")[0].Name == "Voce nei video" && OwnHits("zzz").Count == 0 && OwnHits("a").Count == 0);
-        StartSearch(); F<TextBox>("SearchBox").Text = "voce"; await Task.Delay(700); Shot("0-impostazione", 420); OpenHit(0, false); await Task.Delay(700); Shot("0b-arrivo"); Check("si apre il gruppo giusto", open && !searching && page == "Settings" && settingsGroup == 2); holdUntil = DateTime.MinValue; SetOpen(false); await Task.Delay(900);
+        StartSearch(); F<TextBox>("SearchBox").Text = "voce"; await Task.Delay(700); Shot("0-impostazione", 420); OpenHit(0, false); await Task.Delay(700); Shot("0b-arrivo"); Check("si apre il gruppo giusto", !open && !searching && SettingsOpen && settingsGroup == 2); CloseSettings(); await Task.Delay(900); holdUntil = DateTime.MinValue; SetOpen(false); await Task.Delay(900);
         StartSearch(); await Task.Delay(700); Shot("1-barra", 420); Check("si apre bassa, solo la barra", searching && h.X == BarH && w.X == OpenW);
         var box = F<TextBox>("SearchBox"); var seen = new System.Collections.Generic.List<int>();
         foreach (var c in "drop") { box.Text += c; await Task.Delay(90); seen.Add(hits.Count); }

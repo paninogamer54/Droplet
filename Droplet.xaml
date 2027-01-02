@@ -50,6 +50,7 @@
     <Geometry x:Key="GridIcon">M2.6,1.5 H5.7 A1.1,1.1 0 0 1 6.8,2.6 V5.7 A1.1,1.1 0 0 1 5.7,6.8 H2.6 A1.1,1.1 0 0 1 1.5,5.7 V2.6 A1.1,1.1 0 0 1 2.6,1.5 Z M10.3,1.5 H13.4 A1.1,1.1 0 0 1 14.5,2.6 V5.7 A1.1,1.1 0 0 1 13.4,6.8 H10.3 A1.1,1.1 0 0 1 9.2,5.7 V2.6 A1.1,1.1 0 0 1 10.3,1.5 Z M2.6,9.2 H5.7 A1.1,1.1 0 0 1 6.8,10.3 V13.4 A1.1,1.1 0 0 1 5.7,14.5 H2.6 A1.1,1.1 0 0 1 1.5,13.4 V10.3 A1.1,1.1 0 0 1 2.6,9.2 Z M10.3,9.2 H13.4 A1.1,1.1 0 0 1 14.5,10.3 V13.4 A1.1,1.1 0 0 1 13.4,14.5 H10.3 A1.1,1.1 0 0 1 9.2,13.4 V10.3 A1.1,1.1 0 0 1 10.3,9.2 Z</Geometry>
     <Geometry x:Key="SparkIcon">M8,0.8 C8.7,4.9 11.1,7.3 15.2,8 C11.1,8.7 8.7,11.1 8,15.2 C7.3,11.1 4.9,8.7 0.8,8 C4.9,7.3 7.3,4.9 8,0.8 Z</Geometry>
     <Geometry x:Key="ChatIcon">M4,1.8 H12 A2.8,2.8 0 0 1 14.8,4.6 V8.8 A2.8,2.8 0 0 1 12,11.6 H8.2 L4.6,14.6 V11.6 H4 A2.8,2.8 0 0 1 1.2,8.8 V4.6 A2.8,2.8 0 0 1 4,1.8 Z</Geometry>
+    <Geometry x:Key="GlobeIcon">F0 M8,1 A7,7 0 1 1 7.99,1 Z M5.3,3.2 A5.600,5.600 0 0 0 2.5,7.3 H4.500 A13,13 0 0 1 5.3,3.2 Z M8,2.5 C7,3.4 6.100,5.200 5.900,7.3 H10.100 C9.900,5.200 9,3.4 8,2.5 Z M10.700,3.2 A13,13 0 0 1 11.500,7.3 H13.500 A5.600,5.600 0 0 0 10.700,3.2 Z M2.500,8.700 A5.600,5.600 0 0 0 5.300,12.800 A13,13 0 0 1 4.500,8.700 Z M5.900,8.700 C6.100,10.800 7,12.600 8,13.500 C9,12.600 9.900,10.800 10.100,8.700 Z M11.500,8.700 A13,13 0 0 1 10.700,12.800 A5.600,5.600 0 0 0 13.500,8.700 Z</Geometry>
     <Geometry x:Key="KeyIcon">F0 M10.5,1 A4.5,4.5 0 1 1 8.9,9.7 L7.6,11 H6 V12.6 H4.4 V14.2 H1.5 V11.3 L6.3,6.5 A4.500,4.500 0 0 1 10.5,1 Z M11.500,3.300 A1.200,1.200 0 1 0 11.500,5.700 A1.200,1.200 0 1 0 11.500,3.300 Z</Geometry>
     <Geometry x:Key="SearchIcon">F0 M6.8,1.2 A5.6,5.6 0 1 0 6.8,12.4 A5.6,5.6 0 1 0 6.8,1.2 Z M6.8,2.9 A3.9,3.9 0 1 1 6.8,10.7 A3.9,3.9 0 1 1 6.8,2.9 Z M10.2,11.4 L11.4,10.2 L14.9,13.7 L13.7,14.9 Z</Geometry>
     <Geometry x:Key="DropTile">M8,1 C9.5,4.5 13,7 13,10.6 A5,5 0 0 1 3,10.6 C3,7 6.5,4.5 8,1 Z</Geometry>
@@ -452,13 +453,9 @@
 
       <!-- Impostazioni: due schermate di riquadri, costruite in Droplet.cs (BuildSettings) -->
       <Grid x:Name="PageSettings" Margin="0,0,18,0" Background="Transparent" Visibility="Collapsed">
-        <UniformGrid x:Name="Groups" Columns="3" Rows="2" Margin="-3,-2,-3,-2"/>
-        <Grid x:Name="GroupView" Visibility="Collapsed">
-          <Button x:Name="SettingsBack" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-4,0,0,0" Background="{StaticResource Card}">
-            <Path Data="M4.5,0 L0,4.5 L4.5,9" Stroke="#C7C7CC" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="0,0,2,0"/>
-          </Button>
-          <Grid x:Name="GroupPages" Margin="36,0,0,0"/>
-        </Grid>
+        <Button x:Name="SettingsEnter" Style="{StaticResource Soft}" Width="NaN" Height="50" Background="{StaticResource Card}" VerticalAlignment="Center" Margin="70,0,70,0">
+          <StackPanel Orientation="Horizontal"><Path Data="{StaticResource GearIcon}" Fill="{StaticResource Lagoon}" Width="16" Height="16" VerticalAlignment="Center"/><TextBlock Text="Impostazioni" FontSize="14" FontWeight="SemiBold" Margin="10,0,0,1" VerticalAlignment="Center"/></StackPanel>
+        </Button>
       </Grid>
 
       <!-- AI: la chat (che si apre nella barra Chat) e gli agenti al lavoro -->
@@ -516,7 +513,7 @@
     <!-- La chat: una barra per scrivere, che si allunga solo quando la risposta e' completa -->
     <Grid x:Name="Chat" HorizontalAlignment="Center" VerticalAlignment="Top" Width="452" Opacity="0" Visibility="Collapsed">
       <StackPanel>
-        <Grid Height="62">
+        <Grid x:Name="ChatBar" Height="62">
           <Path x:Name="ChatSpark" Data="{StaticResource ChatIcon}" Fill="{StaticResource Lagoon}" Stretch="Uniform" Width="20" Height="20" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0"/>
           <Border x:Name="ChatShot" Width="32" Height="32" CornerRadius="9" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0,0,0" Cursor="Hand" ToolTip="Togli l'immagine" Visibility="Collapsed">
             <Border x:Name="ChatShotX" CornerRadius="9" Background="#A6000000" Opacity="0"><Path Data="M0,0 L8,8 M8,0 L0,8" Stroke="White" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
